@@ -1,0 +1,37 @@
+# Jev bloodhound
+
+Finds the [@typesafeai](https://x.com/typesafeai) logo hidden in a field of look-alike icons, using [Jev](https://typesafe.ai) as the only thing that ever looks at pixels. Code never sees the picture. It keeps the odds and decides where Jev should sniff next.
+
+**Live replay with the dog:** open `docs/index.html` (or the GitHub Pages site for this repo).
+
+## Result on the contest image
+
+| | |
+|---|---|
+| Found at | (1184, 611), true center about (1186, 614) |
+| Jev calls | 9 |
+| Wall time | 1.7 s |
+| Lineup check | logo 71%, best random crop 6% |
+
+Three runs in a row landed within 3 px.
+
+## How it works
+
+1. **Smell the target.** The reference logo is repainted in the puzzle's two main colors, measured from both images. No colors are hardcoded.
+2. **Sweep.** Overlapping close-up tiles cover the whole field. Each tile gets one Jev Noul, *"Does this tile contain the logo shown in `reference`?"*, sent as parallel requests.
+3. **Rank, don't threshold.** Jev's probabilities shift with what else is in the request, so code ranks tiles against each other and keeps the hot ones on a best-first frontier.
+4. **Zoom.** The hottest tile is split and sniffed again. A tile's score is its parent's score times how much hotter it is than its siblings, so the right trail gets stronger.
+5. **Box.** On a small square crop, a Jev Box returns exact bounds (1 to 3 px error in testing).
+6. **Police lineup.** Jev judges the find next to 5 random crops from the same image. It has to clearly beat all of them, or the dog backtracks to the next-hottest tile.
+
+Nothing describes the logo or the puzzle in words. The questions only say "the logo shown in `reference`", so the same code works for any logo in any image.
+
+## Run it
+
+```bash
+pip install -r requirements.txt
+export TYPESAFE_API_KEY=your_key_here
+python jev_bloodhound.py haystack.png logo.jpg
+```
+
+It prints every Jev call with its probabilities and timing, saves `found.png`, and writes `trail.json`. Load that into the page with **Load trail.json** to watch the dog replay your run.

@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jev bloodhound</title>
+<meta name="claude:search" content="An animated replay of a search algorithm: a cartoon dog sniffs its way across a dense pink-and-black pattern of icons to find one hidden logo. Each round it splits the area into tiles, sends scent lines to all of them at once, lights them by probability, trots to the hottest tile and zooms in, then boxes and verifies the find. Play, speed and step controls, plus loading a run log or custom dog frames.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1f3,#0d0c0e);--ink:light-dark(#141216,#f1ecef);--mute:light-dark(#6b6470,#9d94a1);--card:light-dark(#fff,#18161a);--line:light-dark(#e2dbe0,#2a262c);--pink:#ff1e82;--mint:#25e3a0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:20px 16px 48px}
+button,label.btn{font:500 15px Geist,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button:focus-visible,label.btn:focus-within{outline:3px solid var(--pink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+
+<style>
+header h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 6px;font-weight:700}
+header p{margin:0 0 16px;color:var(--mute);max-width:70ch}
+</style>
+<header>
+<h1>The dog finds the logo</h1>
+<p>Jev does the looking. Code keeps the odds and tells the dog where to sniff next. Every scent line is one yes-or-no question to Jev.</p>
+</header>
+
+<style>
+.stage{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:1671/941}
+.stage canvas{display:block;width:100%;height:100%}
+.hud{position:absolute;left:12px;top:12px;background:rgba(0,0,0,.72);color:#fff;border-radius:10px;padding:8px 12px;font-size:14px;max-width:70%}
+.hud b{color:var(--mint)}
+.verify{position:absolute;right:12px;bottom:12px;display:none;gap:10px;align-items:center;background:rgba(0,0,0,.8);color:#fff;border-radius:12px;padding:10px;font-size:14px}
+.verify canvas,.verify img{width:84px;height:84px;border-radius:8px;border:1px solid #333}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.ctrl input[type=file]{display:none}
+</style>
+<section>
+<div class="stage" id="stage"><canvas id="cv"></canvas>
+<div class="hud" id="hud">Press play</div>
+<div class="verify" id="verify"><div><img id="refimg" alt="reference logo"><div>reference</div></div><div><canvas id="crop" width="168" height="168"></canvas><div>dog's find</div></div><div id="vtext"></div></div>
+</div>
+<p class="note" id="src">Replaying a real run against Jev 1.14. Load another trail.json to replay your own.</p>
+<div class="ctrl">
+<button id="play">▶ Play</button>
+<button id="speed">Speed 1×</button>
+<label class="btn">Load trail.json<input type="file" id="trailIn" accept=".json"></label>
+<label class="btn">Load dog frames<input type="file" id="dogIn" accept="image/png" multiple></label>
+</div>
+</section>
+
+<style>
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:28px}
+.steps div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;transition:border-color .2s,transform .2s}
+.steps div.on{border-color:var(--pink);transform:translateY(-2px)}
+.steps h3{margin:0 0 4px;font-size:17px}
+.steps p{margin:0;font-size:15px;color:var(--mute)}
+</style>
+<section class="steps" id="steps"></section>
+
+<style>
+.log{margin-top:28px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.log h2{margin:0 0 8px;font-size:20px}
+.row{display:grid;grid-template-columns:7em minmax(0,1fr) 5em;gap:10px;align-items:center;font-size:14px;padding:6px 0;border-top:1px solid var(--line)}
+.bars{display:flex;gap:3px;height:18px}
+.bars i{flex:1;background:var(--line);border-radius:3px;position:relative;overflow:hidden}
+.bars i span{position:absolute;inset:auto 0 0 0;background:var(--pink)}
+</style>
+<section class="log"><h2>Jev calls</h2><div id="log"><p class="note">Nothing yet.</p></div></section>
+
+<script src="assets.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const STEPS=[
+ ["Show the target","Repaint the logo in the puzzle's own two colors so Jev compares like with like."],
+ ["Sniff every tile","Cover the field in overlapping tiles. Jev gets one yes-or-no question per tile, sent as parallel requests."],
+ ["Update the odds","Each answer is a probability. Code folds them into a heat map and picks the hottest tile."],
+ ["Trot and zoom","The dog moves to the hottest tile and repeats on a smaller area."],
+ ["Box it","When the area is small, Jev draws a box around the logo."],
+ ["Police lineup","Jev judges the find next to 5 random crops. It must clearly beat them, or the dog backtracks."]];
+$('steps').innerHTML=STEPS.map((s,i)=>`<div id="st${i}"><h3>${s[0]}</h3><p>${s[1]}</p></div>`).join('');
+const mark=i=>STEPS.forEach((_,j)=>$('st'+j).classList.toggle('on',j===i));
+
+const cv=$('cv'),ctx=cv.getContext('2d'),hay=new Image();hay.src=HAY;$('refimg').src=REF;
+let trail=SIM,speed=1,run=0,cam,dog,tiles=[],scent=[],boxR=null,found=null,frames=null;
+const W0=()=>trail.size[0],H0=()=>trail.size[1];
+function reset(){cam={x:0,y:0,w:W0()};dog={x:W0()/2,y:H0()/2,mode:'sit',face:1,t:0};tiles=[];scent=[];boxR=null;found=null;$('verify').style.display='none';$('log').innerHTML='<p class="note">Nothing yet.</p>';mark(-1)}
+function size(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d}
+new ResizeObserver(size).observe(cv);
+
+// ---------- dog ----------
+function drawDog(sx,sy,k,d){
+ ctx.save();ctx.translate(sx,sy);ctx.scale(k*d.face,k);
+ const t=d.t,walk=d.mode==='walk',sniff=d.mode==='sniff',sit=d.mode==='sit'||d.mode==='bark';
+ if(frames){const set=frames[d.mode]||frames.walk||Object.values(frames)[0],f=set[Math.floor(t*8)%set.length];ctx.drawImage(f,-60,-90,120,120*f.height/f.width);ctx.restore();return}
+ const swing=walk?Math.sin(t*14)*0.5:0,bob=walk?Math.abs(Math.sin(t*14))*3:0,wag=Math.sin(t*(sit?18:10))*0.6;
+ ctx.lineCap='round';
+ ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(0,4,38,7,0,0,7);ctx.fill();
+ ctx.translate(0,-bob);
+ const leg=(x,a,back)=>{ctx.strokeStyle=back?'#8a5426':'#b06d34';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(x,-20);ctx.lineTo(x+Math.sin(a)*14,sit&&!back?-2:0);ctx.stroke()};
+ if(sit){leg(-18,0.9,1);leg(-10,0.9,0);leg(16,0,1);leg(22,0,0)}else{leg(-22,swing,1);leg(-12,-swing,0);leg(16,-swing,1);leg(26,swing,0)}
+ ctx.strokeStyle='#b06d34';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(-30,sit?-26:-34);ctx.quadraticCurveTo(-46,-50+wag*10,-40,-62+wag*14);ctx.stroke();
+ ctx.fillStyle='#c98042';ctx.beginPath();ctx.ellipse(sit?-6:0,sit?-30:-32,sit?26:34,sit?18:15,sit?-0.5:0,0,7);ctx.fill();
+ ctx.fillStyle='#e7b984';ctx.beginPath();ctx.ellipse(sit?2:6,sit?-24:-26,12,7,0,0,7);ctx.fill();
+ const hx=sit?22:32,hy=sniff?-18+Math.sin(t*30)*2:sit?-58:-50;
+ ctx.strokeStyle='#c98042';ctx.lineWidth=14;ctx.beginPath();ctx.moveTo(sit?10:22,sit?-40:-38);ctx.lineTo(hx,hy+6);ctx.stroke();
+ ctx.fillStyle=getComputedStyle(document.body).getPropertyValue('--mint');ctx.fillRect((sit?10:22)-2,(sit?-42:-40),10,5);
+ ctx.fillStyle='#c98042';ctx.beginPath();ctx.ellipse(hx,hy,15,13,0,0,7);ctx.fill();
+ ctx.fillStyle='#e0a96c';ctx.beginPath();ctx.ellipse(hx+14,hy+4,11,7,sniff?0.5:0,0,7);ctx.fill();
+ ctx.fillStyle='#1b1b1b';ctx.beginPath();ctx.arc(hx+24,hy+(sniff?8:2),4,0,7);ctx.fill();
+ ctx.beginPath();ctx.arc(hx+5,hy-4,2.6,0,7);ctx.fill();
+ ctx.fillStyle='#7a4520';ctx.beginPath();ctx.ellipse(hx-8,hy+4,6,13,0.35+(walk?Math.sin(t*14)*0.2:0),0,7);ctx.fill();
+ if(d.mode==='bark'&&Math.sin(t*10)>0){ctx.strokeStyle='#fff';ctx.lineWidth=3;for(let i=1;i<4;i++){ctx.beginPath();ctx.arc(hx+26,hy,8*i,-0.6,0.6);ctx.stroke()}}
+ if(sniff){ctx.fillStyle='rgba(255,255,255,.7)';for(let i=0;i<3;i++){const p=(t*2+i/3)%1;ctx.beginPath();ctx.arc(hx+30+p*14,hy+12-p*10,2+p*3,0,7);ctx.fill()}}
+ ctx.restore();
+}
+
+// ---------- render ----------
+function frame(){
+ const W=cv.width,H=cv.height,s=W/cam.w,ch=cam.w*H/W;
+ ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+ if(hay.complete)ctx.drawImage(hay,cam.x,cam.y,cam.w,ch,0,0,W,H);
+ const sc=(x,y)=>[(x-cam.x)*s,(y-cam.y)*s];
+ for(const t of tiles){const[a,b]=sc(t.r[0],t.r[1]),w=(t.r[2]-t.r[0])*s,h=(t.r[3]-t.r[1])*s;
+  if(t.p!=null){ctx.fillStyle=`rgba(${t.p>0.5?'37,227,160':'0,0,0'},${t.p>0.5?0.25*t.a:0.45*t.a})`;ctx.fillRect(a,b,w,h)}
+  ctx.strokeStyle=t.p>0.5?'#25e3a0':'rgba(255,255,255,.55)';ctx.lineWidth=(t.p>0.5?3:1.5)*devicePixelRatio;ctx.strokeRect(a,b,w,h);
+  if(t.p!=null){ctx.font=`700 ${15*devicePixelRatio}px Geist,sans-serif`;ctx.fillStyle='#fff';ctx.fillText(`${Math.round(t.p*100)}%`,a+8*devicePixelRatio,b+20*devicePixelRatio)}}
+ const[dx,dy]=sc(dog.x,dog.y),k=devicePixelRatio*Math.max(.55,Math.min(1,W/devicePixelRatio/900));
+ for(const l of scent){const[tx,ty]=sc(l.x,l.y);ctx.setLineDash([6*devicePixelRatio,8*devicePixelRatio]);ctx.lineDashOffset=-performance.now()/30;ctx.strokeStyle=`rgba(37,227,160,${l.a})`;ctx.lineWidth=2.5*devicePixelRatio;ctx.beginPath();ctx.moveTo(dx+30*k*dog.face,dy-30*k);ctx.quadraticCurveTo((dx+tx)/2,Math.min(dy,ty)-60*devicePixelRatio,tx,ty);ctx.stroke()}
+ ctx.setLineDash([]);
+ if(boxR){const[a,b]=sc(boxR[0],boxR[1]);ctx.strokeStyle='#25e3a0';ctx.lineWidth=3*devicePixelRatio;ctx.strokeRect(a,b,(boxR[2]-boxR[0])*s,(boxR[3]-boxR[1])*s)}
+ if(found){const[a,b]=sc(found[0],found[1]),r=(26+Math.sin(performance.now()/200)*4)*devicePixelRatio;ctx.strokeStyle='#fff';ctx.lineWidth=3*devicePixelRatio;ctx.beginPath();ctx.arc(a,b,r+(boxR?(boxR[2]-boxR[0])*s/2:0),0,7);ctx.stroke()}
+ drawDog(dx,dy,k,dog);
+ dog.t+=1/60;requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---------- timeline ----------
+const wait=(ms,id)=>new Promise((ok,no)=>{const end=performance.now()+ms/speed;(function tick(){if(id!==run)return no();performance.now()>=end?ok():requestAnimationFrame(tick)})()});
+const ease=t=>t<.5?2*t*t:1-(-2*t+2)**2/2;
+async function tween(ms,id,f){const t0=performance.now();while(true){if(id!==run)throw 0;const p=Math.min(1,(performance.now()-t0)*speed/ms);f(ease(p));if(p>=1)return;await new Promise(r=>requestAnimationFrame(r))}}
+async function trot(x,y,id){const sx=dog.x,sy=dog.y,dist=Math.hypot(x-sx,y-sy);dog.face=x<sx?-1:1;dog.mode='walk';await tween(Math.max(500,dist*2.2),id,p=>{dog.x=sx+(x-sx)*p;dog.y=sy+(y-sy)*p});dog.mode='sit'}
+async function zoom(r,id){const a={...cam},asp=H0()/W0();let w=Math.min(W0(),Math.max(r[2]-r[0],(r[3]-r[1])/asp)*1.25);const cx=(r[0]+r[2])/2,cy=(r[1]+r[3])/2;
+ const b={x:Math.max(0,Math.min(W0()-w,cx-w/2)),y:Math.max(0,Math.min(H0()-w*asp,cy-w*asp/2)),w};await tween(1300,id,p=>{cam.x=a.x+(b.x-a.x)*p;cam.y=a.y+(b.y-a.y)*p;cam.w=a.w+(b.w-a.w)*p})}
+const hud=h=>$('hud').innerHTML=h;
+function logRow(e,i){if(i===0)$('log').innerHTML='';const d=document.createElement('div');d.className='row';
+ if(e.step==='sniff')d.innerHTML=`<span>Sniff ×${e.requests||1}</span><span class="bars">${e.noul.map(p=>`<i title="${p}"><span style="height:${p*100}%"></span></i>`).join('')}</span><span>${e.ms} ms</span>`;
+ else d.innerHTML=`<span>Box + lineup</span><span>match ${Math.round(e.verify*100)}%</span><span>${e.ms} ms</span>`;
+ $('log').appendChild(d)}
+
+async function play(){
+ const id=++run;reset();await new Promise(r=>requestAnimationFrame(r));
+ try{
+ mark(0);hud('The dog smells the reference logo');dog.mode='sniff';await wait(1400,id);dog.mode='sit';
+ let calls=0;
+ for(const e of trail.log){
+  if(e.step==='sniff'){
+   const c=[(e.region[0]+e.region[2])/2,(e.region[1]+e.region[3])/2];
+   await trot(c[0],c[1],id);
+   tiles=e.tiles.map(r=>({r,p:null,a:0}));mark(1);hud(`<b>${e.tiles.length} questions</b> in ${e.requests||1} request${(e.requests||1)>1?"s":""}`);
+   scent=e.tiles.map(r=>({x:(r[0]+r[2])/2,y:(r[1]+r[3])/2,a:0}));dog.mode='sniff';
+   await tween(900,id,p=>scent.forEach(l=>l.a=p));await wait(500,id);
+   mark(2);tiles.forEach((t,i)=>t.p=e.noul[i]);await tween(700,id,p=>tiles.forEach(t=>t.a=p));
+   logRow(e,calls);calls+=e.requests||1;
+   const best=e.noul.indexOf(Math.max(...e.noul));hud(`Hottest tile: <b>${Math.round(e.noul[best]*100)}%</b>. Jev answered in ${e.ms} ms`);
+   await tween(500,id,p=>scent.forEach(l=>l.a=1-p));scent=[];dog.mode='sit';await wait(900,id);
+   mark(3);const r=e.tiles[best];tiles=[{r,p:e.noul[best],a:1}];
+   await Promise.all([zoom(r,id),trot((r[0]+r[2])/2,(r[1]+r[3])/2,id)]);tiles=[];
+  }else{
+   mark(4);hud(`<b>Call ${calls+1}:</b> Jev draws a box`);
+   const b=e.box,u=cam.w/cv.clientWidth;await trot(b[0]-95*u,b[3]+30*u,id);dog.face=1;dog.mode='sniff';
+   await wait(900,id);boxR=b;dog.mode='sit';await wait(800,id);
+   mark(5);hud(`<b>Call ${calls+2}:</b> does the find match the reference?`);
+   const pad=0.6*Math.max(b[2]-b[0],b[3]-b[1]),cc=$('crop').getContext('2d');cc.imageSmoothingEnabled=true;
+   cc.drawImage(hay,b[0]-pad,b[1]-pad,b[2]-b[0]+2*pad,b[3]-b[1]+2*pad,0,0,168,168);
+   const ok=e.pass??e.verify>=0.5;$('vtext').innerHTML=`<b style="color:${ok?'#25e3a0':'#ff5a5a'};font-size:22px">${Math.round(e.verify*100)}%</b><br>${ok?`match<br>best stranger ${Math.round((e.stranger||0)*100)}%`:'decoy, backtrack'}`;
+   $('verify').style.display='flex';logRow(e,calls);calls+=2;await wait(1400,id);
+   if(ok){found=[(b[0]+b[2])/2,(b[1]+b[3])/2];dog.mode='bark';
+    hud(`Found the logo at (<b>${Math.round(found[0])}, ${Math.round(found[1])}</b>) in ${calls} Jev calls`);await wait(2200,id);
+    await zoom([0,0,W0(),H0()],id);}
+   else{boxR=null;$('verify').style.display='none'}
+  }
+ }
+ }catch(_){}
+}
+$('play').onclick=()=>{$('play').textContent='↻ Replay';play()};
+$('speed').onclick=()=>{speed=speed===1?2:speed===2?0.5:1;$('speed').textContent=`Speed ${speed}×`};
+$('trailIn').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;try{const t=JSON.parse(await f.text());if(!t.log||!t.size)throw 0;trail=t;$('src').textContent='Replaying your run: '+f.name;run++;reset()}catch(_){$('src').textContent='That file is not a trail.json from jev_bloodhound.py.'}};
+$('dogIn').onchange=async ev=>{const fs=[...ev.target.files].sort((a,b)=>a.name.localeCompare(b.name));if(!fs.length)return;const set={};
+ for(const f of fs){const im=new Image();im.src=URL.createObjectURL(f);await im.decode();const m=(f.name.match(/^(walk|sniff|sit|bark)/i)||['','walk'])[1].toLowerCase();(set[m]=set[m]||[]).push(im)}
+ frames=set;$('src').textContent=`Using your ${fs.length} dog frames.`};
+reset();size();
+}
+</script>
+</main></body></html>
