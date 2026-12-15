@@ -35,3 +35,10 @@ python jev_bloodhound.py haystack.png logo.jpg
 ```
 
 It prints every Jev call with its probabilities and timing, saves `found.png`, and writes `trail.json`. Load that into the page with **Load trail.json** to watch the dog replay your run.
+
+## The dog
+
+- `docs/index.html`: 2D replay of the real run, with a cartoon dog.
+- `docs/3d.html`: 3D version. Every icon is found in the image and raised as a token. **Watch Jev** replays the real search. **Play the dog** lets you steer (arrows/WASD, Space to sniff) with a hotter-colder meter driven by Jev's real first-pass heat map.
+
+Turn on GitHub Pages (Settings → Pages → branch `main`, folder `/docs`) to host both.

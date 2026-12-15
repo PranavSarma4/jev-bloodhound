@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jev bloodhound 3D</title>
+<meta name="claude:search" content="A 3D game and replay: every icon from a dense pink-and-black puzzle becomes a raised token on rolling dark terrain, and a low-poly dog sniffs across it to find one hidden logo. Watch mode replays a real search where glowing scent lines fan out to tiles that light up by probability; play mode lets you steer the dog yourself with a hotter-colder meter.">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--pink:#ff1e82;--mint:#25e3a0;--ink:#f3eef1}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#07060a;color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow:hidden}
+#view{position:fixed;inset:0}
+#view canvas{display:block}
+button{font:500 15px Geist,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #3a3340;background:rgba(20,17,24,.85);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+button.on{border-color:var(--pink);background:rgba(255,30,130,.18)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<div id="view"></div>
+
+<style>
+.top{position:fixed;left:16px;top:14px;right:16px;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;justify-content:space-between;pointer-events:none}
+.top>*{pointer-events:auto}
+.title h1{margin:0;font-size:clamp(28px,4vw,44px);line-height:1.05}
+.title p{margin:4px 0 0;color:#b7adbb;max-width:52ch;font-size:15px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px}
+#hud{position:fixed;left:16px;bottom:16px;background:rgba(10,8,12,.82);border:1px solid #2c2630;border-radius:12px;padding:10px 14px;max-width:min(560px,calc(100% - 32px));font-size:15px}
+#hud b{color:var(--mint)}
+#lineup{position:fixed;right:16px;bottom:16px;display:none;gap:10px;align-items:center;background:rgba(10,8,12,.88);border:1px solid #2c2630;border-radius:12px;padding:10px;font-size:14px}
+#lineup img,#lineup canvas{width:84px;height:84px;border-radius:8px;border:1px solid #333;display:block}
+#meter{position:fixed;right:16px;top:50%;transform:translateY(-50%);width:22px;height:220px;border-radius:12px;background:linear-gradient(#ff3b3b,#ffb02e,#3b6bff);display:none;border:1px solid #3a3340}
+#meter i{position:absolute;left:-8px;width:38px;height:6px;border-radius:3px;background:#fff;box-shadow:0 0 8px #fff;transition:top .25s}
+#pad{position:fixed;right:16px;bottom:16px;display:none;grid-template-columns:repeat(3,52px);gap:6px}
+#pad button{padding:0;min-height:52px;font-size:20px}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#07060a;font-size:18px;z-index:5}
+</style>
+<div class="top">
+<div class="title"><h1>The dog finds the logo, in 3D</h1><p>Every icon from the puzzle is a token on the field. Watch the dog replay Jev's real search, or take the leash yourself.</p></div>
+<div class="ctrl"><a href="index.html" style="color:#b7adbb;align-self:center;margin-right:6px">2D version</a><button id="watch" class="on">▶ Watch Jev</button><button id="play">Play the dog</button><button id="speed">Speed 1×</button></div>
+</div>
+<div id="hud">Loading the field…</div>
+<div id="lineup"><div><img id="refimg" alt="reference logo"><div>reference</div></div><div><canvas id="crop" width="168" height="168"></canvas><div>dog's find</div></div><div id="vtext"></div></div>
+<div id="meter"><i id="needle"></i></div>
+<div id="pad"><span></span><button data-k="up" aria-label="forward">▲</button><span></span><button data-k="left" aria-label="turn left">◀</button><button data-k="sniff" aria-label="sniff" style="font-size:13px">Sniff</button><button data-k="right" aria-label="turn right">▶</button><span></span><button data-k="down" aria-label="back">▼</button><span></span></div>
+<div id="load">Building the field…</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="assets.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const hud=h=>$('hud').innerHTML=h;
+const trail=SIM, W=trail.size[0], H=trail.size[1];
+let speed=1, run=0, mode='watch';
+
+// ---------- scene ----------
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));$('view').appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x07060a);scene.fog=new THREE.Fog(0x07060a,900,2400);
+const cam=new THREE.PerspectiveCamera(45,1,1,5000);
+function resize(){renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+scene.add(new THREE.HemisphereLight(0xffd6ea,0x1a0f18,0.75));
+const sun=new THREE.DirectionalLight(0xffffff,0.8);sun.position.set(-400,700,300);scene.add(sun);
+
+const hgt=(x,z)=>16*Math.sin(x*0.0042+1)*Math.cos(z*0.0051)+9*Math.sin((x+z)*0.0093);
+const ground=new THREE.PlaneGeometry(W+900,H+900,160,100);ground.rotateX(-Math.PI/2);
+{const p=ground.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,hgt(p.getX(i),p.getZ(i))-1);ground.computeVertexNormals()}
+scene.add(new THREE.Mesh(ground,new THREE.MeshStandardMaterial({color:0x140c13,roughness:0.95})));
+
+// ---------- tokens: one per icon, found from the image itself ----------
+const hay=new Image();hay.src=HAY;$('refimg').src=REF;
+const tex=new THREE.Texture(hay);
+function tokenMat(){return new THREE.ShaderMaterial({uniforms:{map:{value:tex},size:{value:new THREE.Vector2(W,H)},L:{value:new THREE.Vector3(-0.5,0.8,0.35).normalize()},glow:{value:0}},
+ vertexShader:`varying vec3 vW;varying vec3 vN;void main(){
+  #ifdef USE_INSTANCING
+  mat4 m=modelMatrix*instanceMatrix;
+  #else
+  mat4 m=modelMatrix;
+  #endif
+  vec4 w=m*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(m)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`,
+ fragmentShader:`uniform sampler2D map;uniform vec2 size;uniform vec3 L;uniform float glow;varying vec3 vW;varying vec3 vN;void main(){
+  vec2 uv=vec2((vW.x+size.x*.5)/size.x,1.-(vW.z+size.y*.5)/size.y);
+  vec3 n=normalize(vN);vec3 c=n.y>.5?texture2D(map,uv).rgb:vec3(.75,.08,.38);
+  float d=max(dot(n,L),0.)*.55+.5;gl_FragColor=vec4(c*d+glow*vec3(.15,.9,.6)*(n.y>.5?.06:.6),1.);}`})}
+const cyl=new THREE.CylinderGeometry(1,1,1,28);
+let icons=[],tokens,tokenH=[];
+function detect(){
+ const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.drawImage(hay,0,0);
+ const d=g.getImageData(0,0,W,H).data,m=new Uint8Array(W*H);
+ for(let i=0;i<W*H;i++)if(d[i*4]>120&&d[i*4+1]<110)m[i]=1;
+ const k=new Uint8Array(W*H);   // grow each shape by 2px so an icon's parts join up
+ for(let y=2;y<H-2;y++)for(let x=2;x<W-2;x++){if(!m[y*W+x])continue;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)k[(y+dy)*W+x+dx]=1}
+ const seen=new Uint8Array(W*H),st=new Int32Array(W*H);
+ for(let s=0;s<W*H;s++){if(!k[s]||seen[s])continue;let n=0,top=0,sx=0,sy=0,x0=W,x1=0,y0=H,y1=0;st[top++]=s;seen[s]=1;
+  while(top){const p=st[--top],x=p%W,y=(p-x)/W;n++;sx+=x;sy+=y;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+   for(const q of [p-1,p+1,p-W,p+W])if(q>=0&&q<W*H&&k[q]&&!seen[q]){seen[q]=1;st[top++]=q}}
+  const w=x1-x0,h=y1-y0;if(n>=60&&w<64&&h<64)icons.push({x:sx/n,y:sy/n,r:Math.max(w,h)/2})}
+}
+function build(){
+ tex.needsUpdate=true;detect();
+ tokens=new THREE.InstancedMesh(cyl,tokenMat(),icons.length);const o=new THREE.Object3D();
+ icons.forEach((ic,i)=>{const wx=ic.x-W/2,wz=ic.y-H/2,h=5+((i*7919)%5);tokenH[i]=h;o.position.set(wx,hgt(wx,wz)+h/2,wz);o.scale.set(ic.r,h,ic.r);o.updateMatrix();tokens.setMatrixAt(i,o.matrix)});
+ scene.add(tokens);$('load').remove();
+ hud(`<b>${icons.length}</b> icons raised from the image. Press Watch to see Jev's search.`);
+}
+hay.onload=build;
+
+// ---------- the dog ----------
+const fur=new THREE.MeshStandardMaterial({color:0xc4813f,roughness:.8}),dark=new THREE.MeshStandardMaterial({color:0x6e3d1b,roughness:.8}),
+ belly=new THREE.MeshStandardMaterial({color:0xe9c294,roughness:.8}),black=new THREE.MeshStandardMaterial({color:0x111111,roughness:.4}),
+ collar=new THREE.MeshStandardMaterial({color:0x25e3a0,emissive:0x0c5a3e});
+const dog=new THREE.Group(),S=new THREE.SphereGeometry(1,20,14),C=new THREE.CylinderGeometry(1,1,1,12);
+const mk=(geo,mat,sx,sy,sz,x,y,z,par=dog)=>{const m=new THREE.Mesh(geo,mat);m.scale.set(sx,sy,sz);m.position.set(x,y,z);par.add(m);return m};
+mk(S,fur,17,9.5,9,0,18,0);mk(S,belly,12,5,6.5,1,14.5,0);
+const neck=new THREE.Group();neck.position.set(13,23,0);dog.add(neck);
+mk(C,fur,5.5,10,5.5,2,3,0,neck).rotation.z=-0.6;mk(C,collar,6,1.8,6,1,1,0,neck).rotation.z=-0.6;
+const head=new THREE.Group();head.position.set(7,9,0);neck.add(head);
+mk(S,fur,7.5,7,7,0,0,0,head);mk(S,belly,6,3.6,4.4,6.5,-2,0,head);mk(S,black,1.8,1.6,1.8,11.8,-1.2,0,head);
+mk(S,black,1.2,1.4,1.2,3.2,2.6,3.6,head);mk(S,black,1.2,1.4,1.2,3.2,2.6,-3.6,head);
+const earL=mk(S,dark,2.6,8,4,-1.5,-3,6.2,head),earR=mk(S,dark,2.6,8,4,-1.5,-3,-6.2,head);
+const legs=[[11,5.5],[11,-5.5],[-11,5.5],[-11,-5.5]].map(([x,z])=>{const g=new THREE.Group();g.position.set(x,14,z);dog.add(g);mk(C,fur,2.6,14,2.6,0,-7,0,g);mk(S,dark,3,2,3.4,1,-14,0,g);return g});
+const tail=new THREE.Group();tail.position.set(-16,22,0);dog.add(tail);mk(C,fur,1.6,13,1.6,-3,6,0,tail).rotation.z=0.5;
+const shadow=new THREE.Mesh(new THREE.CircleGeometry(1,24),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.45}));shadow.rotation.x=-Math.PI/2;shadow.scale.set(26,14,1);scene.add(shadow);
+dog.scale.setScalar(0.9);scene.add(dog);
+const D={x:0,z:0,yaw:0,mode:'sit',t:0};
+const puffs=[...Array(6)].map(()=>{const m=new THREE.Mesh(S,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0}));scene.add(m);return m});
+const barkRings=[...Array(3)].map(()=>{const m=new THREE.Mesh(new THREE.TorusGeometry(1,.08,6,30,1.6),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0}));scene.add(m);return m});
+function poseDog(dt){
+ D.t+=dt;const t=D.t,walk=D.mode==='walk',sniff=D.mode==='sniff',sit=D.mode==='sit'||D.mode==='bark';
+ const y=hgt(D.x,D.z)+8;dog.position.set(D.x,y+(walk?Math.abs(Math.sin(t*12))*1.5:0),D.z);dog.rotation.y=-D.yaw;
+ shadow.position.set(D.x,y-7.5,D.z);shadow.rotation.z=-D.yaw;
+ legs.forEach((l,i)=>l.rotation.z=walk?Math.sin(t*12+(i===0||i===3?0:Math.PI))*0.6:0);
+ dog.rotation.z=sit?0.32:0;legs[2].rotation.z=legs[3].rotation.z=sit?-1.1:legs[2].rotation.z;
+ neck.rotation.z=sniff?-0.9+Math.sin(t*22)*0.05:sit?-0.25:0;head.rotation.z=sniff?0.3:D.mode==='bark'?0.35+Math.sin(t*14)*0.1:0;
+ earL.rotation.x=0.2+(walk?Math.sin(t*12)*0.15:0);earR.rotation.x=-earL.rotation.x;
+ tail.rotation.z=0.3+Math.sin(t*(sit?16:9))*0.25;tail.rotation.x=Math.sin(t*(sit?16:9))*0.45;
+ const nose=new THREE.Vector3(11.8,-1.2,0);head.localToWorld(nose);
+ puffs.forEach((p,i)=>{const f=(t*1.6+i/6)%1;p.visible=sniff;p.position.copy(nose).add(new THREE.Vector3(Math.cos(D.yaw)*f*14,f*10,Math.sin(D.yaw)*f*14));p.scale.setScalar(1+f*3);p.material.opacity=0.6*(1-f)});
+ barkRings.forEach((r,i)=>{const f=(t*1.4+i/3)%1;r.visible=D.mode==='bark';r.position.copy(nose);r.rotation.set(0,-D.yaw+Math.PI/2,0);r.rotation.y=-D.yaw;r.rotateY(Math.PI/2);r.scale.setScalar(4+f*20);r.material.opacity=0.8*(1-f)});
+ return nose;
+}
+
+// ---------- tiles and scent ----------
+const fx=new THREE.Group();scene.add(fx);
+function clearFx(){while(fx.children.length){const c=fx.children.pop();c.geometry&&c.geometry.dispose()}}
+function tileMesh(r){
+ const w=r[2]-r[0],h=r[3]-r[1],g=new THREE.PlaneGeometry(w,h,Math.ceil(w/20),Math.ceil(h/20));g.rotateX(-Math.PI/2);
+ const cx=(r[0]+r[2])/2-W/2,cz=(r[1]+r[3])/2-H/2,p=g.attributes.position;
+ for(let i=0;i<p.count;i++)p.setY(i,hgt(p.getX(i)+cx,p.getZ(i)+cz)+11);
+ const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x25e3a0,transparent:true,opacity:0,depthWrite:false}));m.position.set(cx,0,cz);
+ const e=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(w,h).rotateX(-Math.PI/2)),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:0}));
+ e.position.set(cx,hgt(cx,cz)+12,cz);fx.add(m,e);return{m,e,cx,cz};
+}
+function scentLine(from,to){
+ const mid=from.clone().lerp(to,.5);mid.y=Math.max(from.y,to.y)+from.distanceTo(to)*0.35;
+ const curve=new THREE.QuadraticBezierCurve3(from.clone(),mid,to.clone());
+ const tube=new THREE.Mesh(new THREE.TubeGeometry(curve,40,1.1,6,false),new THREE.MeshBasicMaterial({color:0x25e3a0,transparent:true,opacity:0}));
+ const dots=[...Array(4)].map(()=>{const d=new THREE.Mesh(S,new THREE.MeshBasicMaterial({color:0xbfffe6,transparent:true,opacity:0}));d.scale.setScalar(2.6);fx.add(d);return d});
+ fx.add(tube);return{curve,tube,dots};
+}
+
+// ---------- camera ----------
+const camT={x:0,z:0,dist:1250,pitch:1.0,yaw:-Math.PI/2+0.15};let camS={...camT};
+function placeCam(dt){
+ const k=1-Math.exp(-dt*2.2);for(const q in camT)camS[q]+=(camT[q]-camS[q])*k;
+ const y=hgt(camS.x,camS.z);cam.position.set(camS.x-Math.cos(camS.yaw)*Math.cos(camS.pitch)*camS.dist,y+Math.sin(camS.pitch)*camS.dist,camS.z-Math.sin(camS.yaw)*Math.cos(camS.pitch)*camS.dist);
+ cam.lookAt(camS.x,y,camS.z);
+}
+const look=(r,pad=1.15)=>{camT.x=(r[0]+r[2])/2-W/2;camT.z=(r[1]+r[3])/2-H/2;camT.dist=Math.max(140,Math.max(r[2]-r[0],(r[3]-r[1])*1.6)*pad*1.05)};
+
+// ---------- the find ----------
+let foundMesh=null,ring=null,beam=null;
+function nearestIcon(px,py){let b=-1,bd=1e9;icons.forEach((c,i)=>{const d=(c.x-px)**2+(c.y-py)**2;if(d<bd){bd=d;b=i}});return b}
+function raise(i){
+ const ic=icons[i],wx=ic.x-W/2,wz=ic.y-H/2,o=new THREE.Object3D();o.scale.set(0,0,0);o.updateMatrix();tokens.setMatrixAt(i,o.matrix);tokens.instanceMatrix.needsUpdate=true;
+ foundMesh=new THREE.Mesh(cyl,tokenMat());foundMesh.scale.set(ic.r*1.05,tokenH[i],ic.r*1.05);foundMesh.position.set(wx,hgt(wx,wz)+tokenH[i]/2,wz);foundMesh.userData={base:foundMesh.position.y,t:0,i};scene.add(foundMesh);
+ ring=new THREE.Mesh(new THREE.TorusGeometry(ic.r*1.6,1.2,8,48),new THREE.MeshBasicMaterial({color:0x25e3a0}));ring.rotation.x=Math.PI/2;scene.add(ring);
+ beam=new THREE.Mesh(new THREE.CylinderGeometry(ic.r*1.2,ic.r*1.2,600,24,1,true),new THREE.MeshBasicMaterial({color:0x25e3a0,transparent:true,opacity:.12,side:THREE.DoubleSide,depthWrite:false}));beam.position.set(wx,hgt(wx,wz)+300,wz);scene.add(beam);
+}
+function unraise(){if(!foundMesh)return;const i=foundMesh.userData.i,ic=icons[i],wx=ic.x-W/2,wz=ic.y-H/2,o=new THREE.Object3D();
+ o.position.set(wx,hgt(wx,wz)+tokenH[i]/2,wz);o.scale.set(ic.r,tokenH[i],ic.r);o.updateMatrix();tokens.setMatrixAt(i,o.matrix);tokens.instanceMatrix.needsUpdate=true;
+ [foundMesh,ring,beam].forEach(m=>scene.remove(m));foundMesh=ring=beam=null}
+
+// ---------- loop ----------
+let last=performance.now();const active=[];
+function loop(now){
+ const dt=Math.min(0.05,(now-last)/1000);last=now;
+ if(mode==='play')steer(dt);
+ const nose=poseDog(dt*(D.mode==='walk'?speed:1));
+ for(const s of active){s.dots.forEach((d,i)=>{const f=((now/1000)*0.8*speed+i/4)%1;d.position.copy(s.curve.getPoint(f));d.material.opacity=s.tube.material.opacity})}
+ if(foundMesh){const u=foundMesh.userData;u.t+=dt;foundMesh.position.y=u.base+Math.min(1,u.t)*42+Math.sin(u.t*3)*3;foundMesh.material.uniforms.glow.value=0.5+0.5*Math.sin(u.t*4);
+  ring.position.set(foundMesh.position.x,foundMesh.position.y-6,foundMesh.position.z);ring.rotation.z+=dt*2;ring.scale.setScalar(1+0.08*Math.sin(u.t*5))}
+ placeCam(dt);renderer.render(scene,cam);requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// ---------- watch mode: replay Jev's real search ----------
+const ease=t=>t<.5?2*t*t:1-(-2*t+2)**2/2;
+async function tween(ms,id,f){const t0=performance.now();for(;;){if(id!==run)throw 0;const p=Math.min(1,(performance.now()-t0)*speed/ms);f(ease(p));if(p>=1)return;await new Promise(r=>requestAnimationFrame(r))}}
+const wait=(ms,id)=>tween(ms,id,()=>{});
+async function trot(px,py,id){const tx=px-W/2,tz=py-H/2,sx=D.x,sz=D.z,dist=Math.hypot(tx-sx,tz-sz);if(dist<2)return;
+ const ty=Math.atan2(tz-sz,tx-sx),y0=D.yaw;let dy=((ty-y0+Math.PI*3)%(Math.PI*2))-Math.PI;await tween(300,id,p=>D.yaw=y0+dy*p);
+ D.mode='walk';await tween(Math.max(600,dist*2.4),id,p=>{D.x=sx+(tx-sx)*p;D.z=sz+(tz-sz)*p;camT.x=D.x;camT.z=D.z});D.mode='sit'}
+async function watch(){
+ const id=++run;unraise();clearFx();active.length=0;$('lineup').style.display='none';
+ D.x=0;D.z=0;D.yaw=0;D.mode='sit';camT.yaw=-Math.PI/2+0.15;camT.pitch=1.0;look([0,0,W,H]);
+ try{
+  hud('The dog takes in the scent of the reference logo');D.mode='sniff';await wait(1600,id);D.mode='sit';let calls=0;
+  for(const e of trail.log){
+   if(e.step==='sniff'){
+    const r=e.region;await trot((r[0]+r[2])/2,(r[1]+r[3])/2,id);look(r,1.05);camT.pitch=r[2]-r[0]>W*0.9?1.0:0.85;
+    hud(`<b>${e.tiles.length} questions</b> to Jev in ${e.requests||1} request${(e.requests||1)>1?'s':''}: is the logo in this tile?`);
+    const T=e.tiles.map(tileMesh),nose=poseDog(0);D.mode='sniff';
+    const lines=T.map(t=>scentLine(nose,new THREE.Vector3(t.cx,hgt(t.cx,t.cz)+12,t.cz)));active.push(...lines);
+    await tween(900,id,p=>{lines.forEach(l=>l.tube.material.opacity=0.55*p);T.forEach(t=>t.e.material.opacity=0.35*p)});
+    await wait(400,id);
+    const mx=Math.max(...e.noul),mean=e.noul.reduce((a,b)=>a+b)/e.noul.length;
+    await tween(800,id,p=>T.forEach((t,i)=>{const h=Math.max(0,(e.noul[i]-mean)/(mx-mean||1));t.m.material.color.setHSL(0.62-0.17*h,1,0.5);t.m.material.opacity=p*(0.1+0.45*h);t.e.material.opacity=0.35+0.5*h*p}));
+    calls+=e.requests||1;const best=e.noul.indexOf(mx);
+    hud(`Hottest tile: <b>${Math.round(mx*100)}%</b> (average ${Math.round(mean*100)}%). Jev answered in ${e.ms} ms`);
+    await tween(500,id,p=>lines.forEach(l=>l.tube.material.opacity=0.55*(1-p)));active.length=0;D.mode='sit';await wait(700,id);
+    clearFx();const br=e.tiles[best];tileMesh(br).m.material.opacity=0.3;look(br,1.1);camT.pitch=0.8;
+    await trot((br[0]+br[2])/2,(br[1]+br[3])/2,id);clearFx();
+   }else{
+    const b=e.box,cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;hud(`<b>Box:</b> Jev draws the logo's exact edges`);
+    look([cx-110,cy-110,cx+110,cy+110]);camT.pitch=0.7;await trot(cx-34,cy+18,id);
+    D.yaw=Math.atan2(-18,34);D.mode='sniff';
+    const bx=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(b[2]-b[0]+6,30,b[3]-b[1]+6)),new THREE.LineBasicMaterial({color:0x25e3a0}));
+    bx.position.set(cx-W/2,hgt(cx-W/2,cy-H/2)+15,cy-H/2);fx.add(bx);await wait(1200,id);D.mode='sit';
+    hud(`<b>Police lineup:</b> Jev judges the find next to 5 random crops`);
+    const pad=40,cc=$('crop').getContext('2d');cc.drawImage(hay,cx-pad,cy-pad,2*pad,2*pad,0,0,168,168);
+    const ok=e.pass??e.verify>=0.5;$('vtext').innerHTML=`<b style="color:${ok?'#25e3a0':'#ff5a5a'};font-size:22px">${Math.round(e.verify*100)}%</b><br>${ok?`match<br>best stranger ${Math.round((e.stranger||0)*100)}%`:'decoy, backtrack'}`;
+    $('lineup').style.display='flex';await wait(1600,id);calls+=2;
+    if(ok){clearFx();raise(nearestIcon(cx,cy));D.mode='bark';camT.dist=210;camT.pitch=0.5;
+     hud(`Found the logo at (<b>${Math.round(cx)}, ${Math.round(cy)}</b>) in ${calls} Jev calls`);
+     await tween(6000,id,p=>camT.yaw=-Math.PI/2+0.15+p*Math.PI*1.2);D.mode='sit';
+    }else{clearFx();$('lineup').style.display='none'}
+   }
+  }
+ }catch(_){}
+}
+
+// ---------- play mode: you are the dog ----------
+const keys={};let sniffs=0,won=false;
+const heat=(px,py)=>{const e=trail.log[0],mx=Math.max(...e.noul),mn=Math.min(...e.noul);let h=0;
+ e.tiles.forEach((r,i)=>{if(px>=r[0]&&px<=r[2]&&py>=r[1]&&py<=r[3])h=Math.max(h,(e.noul[i]-mn)/(mx-mn||1))});return h};
+function steer(dt){
+ if(won)return;const f=(keys.up?1:0)-(keys.down?1:0),t=(keys.right?1:0)-(keys.left?1:0);
+ D.yaw+=t*dt*2.6;if(f){D.x=Math.max(-W/2,Math.min(W/2,D.x+Math.cos(D.yaw)*f*dt*170));D.z=Math.max(-H/2,Math.min(H/2,D.z+Math.sin(D.yaw)*f*dt*170))}
+ if(D.mode!=='sniff')D.mode=f?'walk':'sit';
+ camT.x=D.x;camT.z=D.z;camT.yaw=D.yaw;camT.dist=210;camT.pitch=0.55;
+}
+async function doSniff(){
+ if(mode!=='play'||won||D.mode==='sniff')return;D.mode='sniff';sniffs++;
+ const px=D.x+W/2,py=D.z+H/2,h=heat(px,py);$('needle').style.top=`${(1-h)*210}px`;
+ const[fx_,fy]=trail.found,near=Math.hypot(fx_-px-Math.cos(D.yaw)*12,fy-py-Math.sin(D.yaw)*12)<34;
+ await new Promise(r=>setTimeout(r,700));D.mode='sit';
+ if(near){won=true;raise(nearestIcon(fx_,fy));D.mode='bark';hud(`You found it in <b>${sniffs}</b> sniffs. Jev needed ${trail.log.reduce((a,e)=>a+(e.step==='sniff'?(e.requests||1):2),0)} calls.`);return}
+ hud(h>0.75?'<b>Hot.</b> Jev rated this patch highly':h>0.4?'Warmer':'Cold here. Try another patch');
+}
+function setMode(m){
+ mode=m;run++;$('watch').classList.toggle('on',m==='watch');$('play').classList.toggle('on',m==='play');
+ $('meter').style.display=$('pad').style.display=m==='play'?(m==='play'?'block':'none'):'none';if(m==='play')$('pad').style.display='grid';
+ $('lineup').style.display='none';clearFx();unraise();won=false;sniffs=0;
+ if(m==='play'){D.x=-W/2+120;D.z=-H/2+120;D.yaw=0.5;D.mode='sit';hud('Arrow keys or WASD to move, Space to sniff. The meter uses Jev\'s real first-pass heat map.')}
+ else watch();
+}
+const km={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
+addEventListener('keydown',e=>{if(km[e.code]){keys[km[e.code]]=1;e.preventDefault()}if(e.code==='Space'){doSniff();e.preventDefault()}});
+addEventListener('keyup',e=>{if(km[e.code])keys[km[e.code]]=0});
+document.querySelectorAll('#pad button').forEach(b=>{const k=b.dataset.k;
+ if(k==='sniff')b.onclick=doSniff;else{b.onpointerdown=()=>keys[k]=1;b.onpointerup=b.onpointerleave=()=>keys[k]=0}});
+$('watch').onclick=()=>setMode('watch');$('play').onclick=()=>setMode('play');
+$('speed').onclick=()=>{speed=speed===1?2:speed===2?0.5:1;$('speed').textContent=`Speed ${speed}×`};
+}
+</script>
+</body></html>
