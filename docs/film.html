@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jev the bloodhound: the film</title>
+<meta name="description" content="A short 3D film: a dog walks into a misty forest clearing at dusk and follows Jev's real search across a field of look-alike icons until it finds the one hidden logo.">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--pink:#ff1e82;--mint:#25e3a0;--ink:#f6f1f4}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.45 Geist,system-ui,sans-serif;overflow:hidden}
+#view{position:fixed;inset:0}#view canvas{display:block;width:100%;height:100%}
+.bars::before,.bars::after{content:"";position:fixed;left:0;right:0;height:6.5vh;background:#000;z-index:3}
+.bars::before{top:0}.bars::after{bottom:0}
+#vig{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 55%,transparent 55%,rgba(0,0,0,.55) 100%)}
+#title{position:fixed;inset:0;display:grid;place-items:center;text-align:center;z-index:4;pointer-events:none;opacity:0}
+#title h1{margin:0;font-size:clamp(36px,6.4vw,96px);font-weight:700;letter-spacing:-.02em;text-shadow:0 4px 40px rgba(0,0,0,.6)}
+#title p{margin:.3em 0 0;font-size:clamp(15px,1.7vw,24px);color:#ffd6e8;text-shadow:0 2px 20px rgba(0,0,0,.7)}
+#cap{position:fixed;left:50%;bottom:11vh;transform:translateX(-50%);z-index:4;max-width:min(860px,88vw);text-align:center;pointer-events:none;opacity:0}
+#cap b{display:block;font-size:clamp(13px,1.15vw,17px);letter-spacing:.14em;text-transform:uppercase;color:var(--mint);font-weight:500;margin-bottom:.25em}
+#cap span{font-size:clamp(18px,2vw,30px);font-weight:500;text-shadow:0 2px 18px rgba(0,0,0,.85)}
+#stat{position:fixed;left:3.2vw;top:9vh;z-index:4;font-size:clamp(12px,1vw,15px);color:#d9cfd5;opacity:0;font-variant-numeric:tabular-nums;text-shadow:0 1px 10px #000}
+#stat i{font-style:normal;color:var(--mint)}
+#lineup{position:fixed;right:3.2vw;top:50%;transform:translateY(-50%);z-index:4;display:grid;grid-template-columns:repeat(3,auto);gap:1vw;align-items:end;opacity:0;background:rgba(8,6,10,.62);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:1.1vw}
+#lineup figure{margin:0;text-align:center;font-size:clamp(11px,.9vw,14px);color:#cbbfc6}
+#lineup img,#lineup canvas{width:clamp(70px,7.5vw,128px);height:clamp(70px,7.5vw,128px);border-radius:10px;display:block;margin-bottom:.4em;border:2px solid transparent}
+#lineup .win canvas{border-color:var(--mint)}
+#lineup .bar{height:.5vw;min-height:5px;border-radius:3px;background:var(--mint);margin:.3em auto 0}
+#lineup .lose .bar{background:#6d6470}
+#end{position:fixed;left:0;right:0;top:13vh;display:grid;place-items:center;text-align:center;z-index:4;pointer-events:none;opacity:0}
+#end h2{margin:0;font-size:clamp(30px,4.6vw,72px);letter-spacing:-.02em;text-shadow:0 4px 40px rgba(0,0,0,.7)}
+#end p{margin:.35em 0 0;font-size:clamp(15px,1.6vw,24px);color:#ffd6e8}
+#ui{position:fixed;right:16px;bottom:calc(6.5vh + 12px);z-index:5;display:flex;gap:8px}
+#ui button{font:500 14px Geist,system-ui,sans-serif;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(10,8,12,.6);color:var(--ink);cursor:pointer}
+#ui button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#000;z-index:9;font-size:17px;color:#cbbfc6}
+.rec #ui{display:none}
+@media (prefers-reduced-motion:reduce){#cap,#title,#end,#stat,#lineup{transition:none}}
+</style></head><body class="bars">
+<div id="view"></div><div id="vig"></div>
+<div id="title"><div><h1>Jev, the bloodhound</h1><p>One logo. A field of look-alikes. The code never sees the picture.</p></div></div>
+<div id="cap"><b id="capk"></b><span id="capt"></span></div>
+<div id="stat"></div>
+<div id="lineup">
+ <figure><img id="refimg" alt="reference logo">reference</figure>
+ <figure class="win"><canvas id="crop" width="256" height="256" aria-label="the dog's find"></canvas>the find<div class="bar" style="width:71%"></div>71%</figure>
+ <figure class="lose"><canvas id="stranger" width="256" height="256" aria-label="best random crop"></canvas>best stranger<div class="bar" style="width:6%"></div>6%</figure>
+</div>
+<div id="end"><div><h2>Found in 9 Jev calls · 1.7 s</h2><p>The search you just watched is the real run, step for step.</p></div></div>
+<div id="ui"><button id="replay">↺ Replay</button><a href="3d.html" style="align-self:center;color:#cbbfc6;font-size:14px">play it yourself</a></div>
+<div id="load">Loading the clearing…</div>
+
+<script src="assets.js"></script>
+<script type="importmap">{"imports":{"three":"./film/lib/three/build/three.module.js","three/addons/":"./film/lib/three/examples/jsm/","@sparkjsdev/spark":"./film/lib/spark/spark.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {SparkRenderer,SplatMesh} from '@sparkjsdev/spark';
+
+const $=id=>document.getElementById(id);
+const REC=new URLSearchParams(location.search).has('rec');
+if(REC)document.body.classList.add('rec');
+const trail=SIM,W=trail.size[0],H=trail.size[1];
+const MAT_W=16,S=MAT_W/W,MAT_H=H*S;               // metres per image pixel
+const P=(px,py)=>new THREE.Vector3((px-W/2)*S,0,(py-H/2)*S);
+const sweep=trail.log[0],zoom=trail.log[1],pin=trail.log[2];
+const hotI=sweep.noul.indexOf(Math.max(...sweep.noul)),hot=sweep.tiles[hotI];
+const subI=zoom.noul.indexOf(Math.max(...zoom.noul));
+const FOUND=P(...trail.found);
+
+// ---------------- renderer, scene, world ----------------
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:REC});
+renderer.setPixelRatio(REC?1:Math.min(devicePixelRatio,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+$('view').appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x2a1420);
+scene.fog=new THREE.FogExp2(0x5a3446,0.006);
+const cam=new THREE.PerspectiveCamera(38,16/9,0.05,800);
+const spark=new SparkRenderer({renderer});scene.add(spark);
+
+// Atlas world: level its ground plane (fitted from Atlas depth) and centre the clearing at the origin.
+const world=new THREE.Group();scene.add(world);
+{const n=new THREE.Vector3(0.0059,1,0.0389).normalize();
+ const q=new THREE.Quaternion().setFromUnitVectors(n,new THREE.Vector3(0,1,0));
+ const c=new THREE.Vector3(0,-1.472+0.0389*14,-14).applyQuaternion(q);
+ world.quaternion.copy(q);world.position.copy(c).negate();world.position.y+=0.0;}
+const NOSPLAT=new URLSearchParams(location.search).has('nosplat');
+const splat=NOSPLAT?null:new SplatMesh({url:'film/world.spz'});if(splat)world.add(splat);
+
+// light: dusk sun low behind the far treeline, pink sky fill
+scene.add(new THREE.HemisphereLight(0xffb3cf,0x3a2a24,1.15));
+const sun=new THREE.DirectionalLight(0xffc49a,2.4);sun.position.set(-6,7,-22);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:1,far:60});sun.shadow.bias=-0.0004;sun.shadow.radius=4;
+scene.add(sun);const rim=new THREE.DirectionalLight(0xff6fae,1.1);rim.position.set(8,3,-10);scene.add(rim);
+
+// ---------------- the puzzle, printed on a canvas tarp ----------------
+const hay=new Image();hay.src=HAY;$('refimg').src=REF;
+const hayTex=new THREE.Texture(hay);hayTex.colorSpace=THREE.SRGBColorSpace;hayTex.anisotropy=8;
+const mat=new THREE.Mesh(new THREE.PlaneGeometry(MAT_W,MAT_H),new THREE.MeshStandardMaterial({map:hayTex,bumpMap:hayTex,bumpScale:0.6,roughness:.86,metalness:0}));
+mat.rotation.x=-Math.PI/2;mat.position.y=0.012;mat.receiveShadow=true;scene.add(mat);
+const hem=new THREE.Mesh(new THREE.PlaneGeometry(MAT_W+0.25,MAT_H+0.25),new THREE.MeshStandardMaterial({color:0x1b1418,roughness:.95}));
+hem.rotation.x=-Math.PI/2;hem.position.y=0.008;hem.receiveShadow=true;scene.add(hem);
+const shadowCatcher=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.ShadowMaterial({opacity:.38}));
+shadowCatcher.rotation.x=-Math.PI/2;shadowCatcher.position.y=0.004;shadowCatcher.receiveShadow=true;scene.add(shadowCatcher);
+
+// ---------------- scent pillars: one per tile, height = Jev's probability ----------------
+const fx=new THREE.Group();scene.add(fx);
+const pillarGeo=new THREE.BoxGeometry(1,1,1);pillarGeo.translate(0,.5,0);
+const beamMat=c=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
+ uniforms:{c:{value:new THREE.Color(c)},a:{value:0}},
+ vertexShader:'varying vec3 vp;void main(){vp=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'uniform vec3 c;uniform float a;varying vec3 vp;void main(){float e=max(abs(vp.x),abs(vp.z))*2.;float f=(1.-vp.y)*(.35+.65*smoothstep(.55,1.,e));gl_FragColor=vec4(c*f*a,1.);}'});
+function tileFx(r,p,rel,hotOne){
+ const w=(r[2]-r[0])*S,h=(r[3]-r[1])*S,c=P((r[0]+r[2])/2,(r[1]+r[3])/2);
+ const g=new THREE.Group();g.position.copy(c);
+ const col=hotOne?0xff2a8c:new THREE.Color(0x25e3a0).lerp(new THREE.Color(0x9fe8ff),1-rel).getHex();
+ const beam=new THREE.Mesh(pillarGeo,beamMat(col));beam.scale.set(w*.96,0.001,h*.96);g.add(beam);
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(w*.96,h*.96).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));floor.position.y=.02;g.add(floor);
+ const edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(w*.96,h*.96).rotateX(-Math.PI/2)),new THREE.LineBasicMaterial({color:hotOne?0xffd0e6:0xeafff6,transparent:true,opacity:0}));edge.position.y=.025;g.add(edge);
+ g.userData={beam,floor,edge,p,rel,hotOne,tall:0.06+Math.pow(p,1.6)*3.2};fx.add(g);return g}
+function rank(ns){const lo=Math.min(...ns),hi=Math.max(...ns);return ns.map(n=>(n-lo)/(hi-lo||1))}
+const sweepFx=sweep.tiles.map((r,i)=>tileFx(r,sweep.noul[i],rank(sweep.noul)[i],i===hotI));
+const zoomFx=zoom.tiles.map((r,i)=>tileFx(r,zoom.noul[i],rank(zoom.noul)[i],i===subI));
+function showTiles(set,k,heightK=1){set.forEach((g,i)=>{const u=g.userData,stag=THREE.MathUtils.clamp(k*1.6-i/set.length*.6,0,1),e=1-Math.pow(1-stag,3);
+ u.beam.scale.y=Math.max(.001,u.tall*e*heightK);u.beam.material.uniforms.a.value=e*(.16+.5*u.rel)*(u.hotOne?1.2:1);
+ u.floor.material.opacity=e*(.06+.22*u.rel)*(u.hotOne?1.5:1);u.edge.material.opacity=e*.4;g.visible=e>0.001})}
+function fadeTiles(set,a){set.forEach(g=>{const u=g.userData;u.beam.material.uniforms.a.value*=a;u.floor.material.opacity*=a;u.edge.material.opacity*=a;g.visible=a>.001})}
+
+// pinpoint box brackets + final beam
+const box=pin.box,bc=P((box[0]+box[2])/2,(box[1]+box[3])/2),bw=(box[2]-box[0])*S,bh=(box[3]-box[1])*S;
+const bracket=new THREE.Group();bracket.position.copy(bc).setY(.03);fx.add(bracket);
+{const m=new THREE.LineBasicMaterial({color:0x25e3a0,transparent:true,opacity:0});const k=.35;
+ for(const[sx,sz]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const x=sx*bw/2,z=sz*bh/2;
+  const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x-sx*bw*k,0,z),new THREE.Vector3(x,0,z),new THREE.Vector3(x,0,z-sz*bh*k)]);bracket.add(new THREE.Line(g,m))}
+ bracket.userData.m=m}
+const finalBeam=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,1,32,1,true).translate(0,.5,0),beamMat(0xff2a8c));finalBeam.position.copy(bc);finalBeam.scale.y=.001;fx.add(finalBeam);
+const glow=new THREE.PointLight(0xff3d96,0,6,1.6);glow.position.copy(bc).setY(.4);scene.add(glow);
+
+// scent motes drifting off the dog's nose
+function dotTex(){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)}
+const motes=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(3*60),3)),
+ new THREE.PointsMaterial({map:dotTex(),color:0xbfffe6,size:.06,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));scene.add(motes);
+
+// ---------------- the dog ----------------
+const dog=new THREE.Group();scene.add(dog);let mixer=null,walkAct=null,dogModel=null,noseLocal=new THREE.Vector3(.5,.25,0);
+const DOG_LEN=0.95;
+
+// ---------------- the story: dog path + camera shots ----------------
+const Pt=(x,z)=>new THREE.Vector3(x,0,z);
+const nearHot=P((hot[0]+hot[2])/2,(hot[1]+hot[3])/2);
+const stand=(target,back)=>{const v=target.clone().sub(back);v.y=0;v.setLength(DOG_LEN*.55);return target.clone().sub(v)};
+// keyframes: [time, position, mode]; mode: walk | sniff | stand
+const path=[
+ [0.0, Pt(-13.5,8.6),'walk'],
+ [8.6, Pt(-4.2,1.6),'walk'],
+ [10.2,Pt(-2.4,0.6),'sniff'],
+ [16.0,Pt(-2.4,0.6),'sniff'],
+ [22.0,stand(nearHot,Pt(-2.4,0.6)),'walk'],
+ [23.0,stand(nearHot,Pt(-2.4,0.6)),'sniff'],
+ [28.0,stand(nearHot,Pt(-2.4,0.6)),'sniff'],
+ [30.2,stand(FOUND,nearHot),'walk'],
+ [31.0,stand(FOUND,nearHot),'sniff'],
+ [46.0,stand(FOUND,nearHot),'stand']];
+const DUR=46;
+function dogAt(t){
+ let i=0;while(i<path.length-2&&t>=path[i+1][0])i++;
+ const [t0,a,m0]=path[i],[t1,b]=path[i+1];const k=THREE.MathUtils.clamp((t-t0)/(t1-t0),0,1);
+ const moving=m0==='walk'&&a.distanceTo(b)>.01;
+ const e=moving?k:(k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2);
+ const pos=a.clone().lerp(b,moving?THREE.MathUtils.smoothstep(k,0,1)*0+k:1);
+ // heading: toward next distinct point
+ let j=i;while(j<path.length-1&&path[j+1][1].distanceTo(path[i][1])<.01)j++;
+ const nxt=j<path.length-1?path[j+1][1]:FOUND;let dir=nxt.clone().sub(pos);if(dir.lengthSq()<1e-4)dir=FOUND.clone().sub(pos);
+ return {pos,yaw:Math.atan2(-dir.z,dir.x),mode:moving?'walk':(m0==='walk'?'sniff':m0),seg:i,k}}
+
+// smooth yaw over time (look-ahead) so turns read as turns
+const yawCache=[];for(let f=0;f<=DUR*30;f++)yawCache.push(dogAt(f/30).yaw);
+function yawAt(t){const f=Math.round(t*30);let sx=0,sy=0;for(let d=-12;d<=12;d++){const y=yawCache[THREE.MathUtils.clamp(f+d,0,yawCache.length-1)];sx+=Math.cos(y);sy+=Math.sin(y)}return Math.atan2(sy,sx)}
+
+// cameras: each shot is (t0,t1, fromPos,toPos, fromLook,toLook, fov) - look targets can follow the dog
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const shots=[
+ {t:[0,5.2], p:[V(-24,9,22),V(-19,5.5,17)], l:[V(-6,0,2),V(-8,0.4,4)], fov:[34,34]},
+ {t:[5.2,10.2], p:'chase', fov:[42,40]},
+ {t:[10.2,16], p:[V(-1,17,13),V(0,19,6.5)], l:[V(0,0,.3),V(0,0,0)], fov:[46,46]},
+ {t:[16,22], p:'side', fov:[36,34]},
+ {t:[22,28], p:'orbitHot', fov:[38,36]},
+ {t:[28,34], p:'nose', fov:[30,26]},
+ {t:[34,39], p:'lineup', fov:[32,32]},
+ {t:[39,46], p:'hero', fov:[36,40]}];
+const ease=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+function camAt(t,d){
+ const s=shots.find(s=>t>=s.t[0]&&t<s.t[1])||shots[shots.length-1];
+ const k=THREE.MathUtils.clamp((t-s.t[0])/(s.t[1]-s.t[0]),0,1),e=ease(k);
+ const dp=d.pos,fw=V(Math.cos(d.yaw),0,-Math.sin(d.yaw)),rt=V(Math.sin(d.yaw),0,Math.cos(d.yaw));
+ let pos,look;
+ if(Array.isArray(s.p)){pos=s.p[0].clone().lerp(s.p[1],e);look=s.l[0].clone().lerp(s.l[1],e)}
+ else if(s.p==='chase'){pos=dp.clone().addScaledVector(fw,-2.6+0.6*e).addScaledVector(rt,1.0-.4*e).setY(.55+.1*e);look=dp.clone().addScaledVector(fw,3).setY(.35)}
+ else if(s.p==='side'){pos=dp.clone().addScaledVector(rt,3.4).addScaledVector(fw,1.2-1.6*e).setY(.9);look=dp.clone().addScaledVector(fw,.6).setY(.35)}
+ else if(s.p==='orbitHot'){const a=-0.6+1.1*e,c=nearHot;pos=c.clone().add(V(Math.cos(a)*4.6,1.6-.5*e,Math.sin(a)*4.6));look=c.clone().setY(.15)}
+ else if(s.p==='nose'){pos=FOUND.clone().addScaledVector(rt,-1.15).addScaledVector(fw,.55-.25*e).setY(.22+.05*e);look=FOUND.clone().setY(.08)}
+ else if(s.p==='lineup'){const a=1.9+.35*e;pos=FOUND.clone().add(V(Math.cos(a)*2.4,.9,Math.sin(a)*2.4));look=FOUND.clone().addScaledVector(rt,-.9).setY(.35)}
+ else {const a=2.3+1.5*e,r=2.6+2.2*e;pos=FOUND.clone().add(V(Math.cos(a)*r,.6+2.6*e,Math.sin(a)*r));look=FOUND.clone().setY(.45+.3*e)}
+ return {pos,look,fov:THREE.MathUtils.lerp(s.fov[0],s.fov[1],e)}}
+
+// ---------------- overlays ----------------
+const caps=[
+ [5.6,10,'The field','One logo is hidden among hundreds of look-alike icons.'],
+ [10.6,15.8,'Sweep · 1.1 s','32 overlapping tiles, one Jev question each. Taller means a stronger scent.'],
+ [16.4,21.8,'Follow the scent','The dog goes to the hottest tile. Code only ranks the odds.'],
+ [22.4,27.8,'Zoom · 0.19 s','That tile is split and sniffed again. The trail gets stronger.'],
+ [28.4,33.8,'Pinpoint · 0.24 s','A Jev Box locks onto the logo, to within 3 pixels.'],
+ [34.4,38.8,'Police lineup','The find has to beat random crops from the same image: 71% to 6%.']];
+const fade=(t,a,b,f=.45)=>Math.min(THREE.MathUtils.clamp((t-a)/f,0,1),THREE.MathUtils.clamp((b-t)/f,0,1));
+function overlays(t){
+ $('title').style.opacity=fade(t,.4,4.6,.8);
+ const c=caps.find(c=>t>=c[0]-.5&&t<c[1]+.5);
+ if(c){$('capk').textContent=c[2];$('capt').textContent=c[3];$('cap').style.opacity=fade(t,c[0],c[1])}else $('cap').style.opacity=0;
+ const calls=t<10.6?0:t<16?6:t<22.6?6:t<28.6?7:t<34.4?8:9,ms=t<10.6?0:t<22.6?1120:t<28.6?1306:t<34.4?1545:1700;
+ $('stat').innerHTML=`Jev calls <i>${calls}</i> &nbsp;·&nbsp; wall time <i>${(ms/1000).toFixed(2)} s</i>`;
+ $('stat').style.opacity=fade(t,10.4,45.5,.6);
+ $('lineup').style.opacity=fade(t,34.4,39.2,.5);
+ $('end').style.opacity=fade(t,40.2,47,.8);}
+
+// lineup crops from the real image
+hay.onload=()=>{hayTex.needsUpdate=true;
+ const g=$('crop').getContext('2d'),[x0,y0,x1,y1]=box,pad=14;g.drawImage(hay,x0-pad,y0-pad,x1-x0+2*pad,y1-y0+2*pad,0,0,256,256);
+ const s=$('stranger').getContext('2d');s.drawImage(hay,402,190,x1-x0+2*pad,y1-y0+2*pad,0,0,256,256)};
+
+// ---------------- frame ----------------
+const clock={t:0};
+function frame(t){
+ const d=dogAt(t),yaw=yawAt(t);
+ dog.position.copy(d.pos);dog.rotation.y=yaw;
+ // walk cycle runs while moving, eases to a stop while sniffing
+ if(mixer){const sp=d.mode==='walk'?1:0;walkAct.timeScale=sp;mixer.setTime(walkT(t))}
+ const sn=d.mode==='sniff'?1:0,sb=sniffBlend(t);
+ if(dogModel){dogModel.rotation.z=-0.16*sb-0.03*sb*Math.sin(t*9);dogModel.position.y=-0.03*sb}
+ // tiles
+ showTiles(sweepFx,THREE.MathUtils.clamp((t-10.6)/1.6,0,1));
+ if(t>16.4)fadeTiles(sweepFx.filter((g,i)=>i!==hotI),1-THREE.MathUtils.clamp((t-16.4)/1.4,0,1));
+ if(t>28.6)fadeTiles(sweepFx,1-THREE.MathUtils.clamp((t-28.6)/1,0,1));
+ showTiles(zoomFx,THREE.MathUtils.clamp((t-23)/1.2,0,1),.8);
+ if(t>28.6)fadeTiles(zoomFx,1-THREE.MathUtils.clamp((t-28.6)/1,0,1));
+ const bk=THREE.MathUtils.clamp((t-31)/.8,0,1);bracket.userData.m.opacity=bk;bracket.scale.setScalar(1+3*(1-ease(bk)));
+ const fb=THREE.MathUtils.clamp((t-38.6)/2.2,0,1);finalBeam.scale.y=Math.max(.001,9*ease(fb));finalBeam.material.uniforms.a.value=fb*(0.9+.1*Math.sin(t*4));
+ glow.intensity=6*fb+2.5*bk;
+ // scent motes from the nose while sniffing
+ const mp=motes.geometry.attributes.position,nose=dog.localToWorld(noseLocal.clone());
+ for(let i=0;i<60;i++){const f=((t*.7+i/60)%1),a=i*2.399;mp.setXYZ(i,nose.x+Math.cos(a)*f*.35,nose.y+f*.5,nose.z+Math.sin(a)*f*.35)}
+ mp.needsUpdate=true;motes.material.opacity=.55*sb;
+ const c=camAt(t,{pos:d.pos,yaw});cam.position.copy(c.pos);cam.lookAt(c.look);cam.fov=c.fov;cam.updateProjectionMatrix();
+ overlays(t);}
+// accumulated walk time (so the gait pauses instead of jumping)
+const walkTab=[0];for(let f=1;f<=DUR*30;f++)walkTab.push(walkTab[f-1]+(dogAt((f-.5)/30).mode==='walk'?1/30:0));
+const walkT=t=>walkTab[THREE.MathUtils.clamp(Math.round(t*30),0,walkTab.length-1)]*1.25;
+const sniffTab=[0];for(let f=1;f<=DUR*30;f++){const tgt=dogAt(f/30).mode==='sniff'?1:0;sniffTab.push(sniffTab[f-1]+(tgt-sniffTab[f-1])*.09)}
+const sniffBlend=t=>sniffTab[THREE.MathUtils.clamp(Math.round(t*30),0,sniffTab.length-1)];
+
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+
+// ---------------- load ----------------
+const gltf=await new GLTFLoader().loadAsync('film/dog.glb');
+dogModel=gltf.scene;dogModel.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;if(o.material){o.material.roughness=.85}}});
+{const b=new THREE.Box3().setFromObject(dogModel),sz=b.getSize(new THREE.Vector3()),s=DOG_LEN/sz.x;dogModel.scale.setScalar(s);
+ const b2=new THREE.Box3().setFromObject(dogModel),c=b2.getCenter(new THREE.Vector3());
+ const wrap=new THREE.Group();dogModel.position.set(-c.x,-b2.min.y,-c.z);wrap.add(dogModel);dog.add(wrap);dogModel=wrap;
+ noseLocal.set(b2.max.x-c.x,(b2.max.y-b2.min.y)*.62,0)}
+mixer=new THREE.AnimationMixer(gltf.scene);walkAct=mixer.clipAction(gltf.animations[0]);walkAct.play();
+if(splat)await splat.initialized;
+$('load').remove();
+
+async function settle(){for(let i=0;i<40;i++){renderer.render(scene,cam);await new Promise(r=>requestAnimationFrame(r));if(!spark.sorting&&!spark.sortDirty&&i>2)break}renderer.render(scene,cam)}
+window.film={duration:DUR,async seek(t){frame(t);await settle()},ready:true};
+if(!REC){let start=performance.now();$('replay').onclick=()=>start=performance.now();
+ renderer.setAnimationLoop(()=>{const t=Math.min((performance.now()-start)/1000,DUR);frame(t);renderer.render(scene,cam)})}
+</script>
+</body></html>

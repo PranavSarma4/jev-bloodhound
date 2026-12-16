@@ -41,4 +41,12 @@ It prints every Jev call with its probabilities and timing, saves `found.png`, a
 - `docs/index.html`: 2D replay of the real run, with a cartoon dog.
 - `docs/3d.html`: 3D version. Every icon is found in the image and raised as a token. **Watch Jev** replays the real search. **Play the dog** lets you steer (arrows/WASD, Space to sniff) with a hotter-colder meter driven by Jev's real first-pass heat map.
 
+- `docs/film.html`: a short 3D film of the same real run. The dog walks into a forest clearing generated with [World Labs Atlas](https://atlas.worldlabs.ai), crosses the puzzle (laid out on the ground at 16 m wide), and follows Jev's search step by step: scent pillars as tall as each tile's probability, the zoom, the Jev Box, and the police lineup. Add `?rec` to the URL for the frame-exact mode used to record the video.
+
+### Film credits
+
+- World: generated with World Labs Atlas (text to image, new views, Gaussian splat reconstruction), rendered with [Spark](https://sparkjs.dev) (MIT).
+- Dog: ["dog walk"](https://sketchfab.com/3d-models/dog-walk-a025d7e057f5461090a72341a21b4f80) by [HonDaMcd](https://sketchfab.com/HonDaMcd), licensed [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/).
+- [three.js](https://threejs.org) (MIT).
+
 Turn on GitHub Pages (Settings → Pages → branch `main`, folder `/docs`) to host both.
