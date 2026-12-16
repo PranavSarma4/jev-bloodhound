@@ -8,7 +8,8 @@
 :root{--pink:#ff1e82;--mint:#25e3a0;--ink:#f6f1f4}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.45 Geist,system-ui,sans-serif;overflow:hidden}
-#view{position:fixed;inset:0}#view canvas{display:block;width:100%;height:100%}
+#view{position:fixed;inset:0;filter:brightness(.8) contrast(1.12) saturate(1.12)}
+#grade{position:fixed;inset:0;pointer-events:none;z-index:1;background:linear-gradient(180deg,rgba(150,30,90,.38) 0%,rgba(120,40,90,.16) 45%,rgba(20,6,24,.28) 100%);mix-blend-mode:soft-light}#view canvas{display:block;width:100%;height:100%}
 .bars::before,.bars::after{content:"";position:fixed;left:0;right:0;height:6.5vh;background:#000;z-index:3}
 .bars::before{top:0}.bars::after{bottom:0}
 #vig{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 55%,transparent 55%,rgba(0,0,0,.55) 100%)}
@@ -26,6 +27,7 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.45 G
 #lineup .win canvas{border-color:var(--mint)}
 #lineup .bar{height:.5vw;min-height:5px;border-radius:3px;background:var(--mint);margin:.3em auto 0}
 #lineup .lose .bar{background:#6d6470}
+#lineup .none{width:clamp(70px,7.5vw,128px);height:clamp(70px,7.5vw,128px);border-radius:10px;margin-bottom:.4em;display:grid;place-items:center;border:2px dashed #4a4250;color:#8f8496;font-size:clamp(11px,.85vw,13px);padding:6px}
 #end{position:fixed;left:0;right:0;top:13vh;display:grid;place-items:center;text-align:center;z-index:4;pointer-events:none;opacity:0}
 #end h2{margin:0;font-size:clamp(30px,4.6vw,72px);letter-spacing:-.02em;text-shadow:0 4px 40px rgba(0,0,0,.7)}
 #end p{margin:.35em 0 0;font-size:clamp(15px,1.6vw,24px);color:#ffd6e8}
@@ -36,14 +38,14 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.45 G
 .rec #ui{display:none}
 @media (prefers-reduced-motion:reduce){#cap,#title,#end,#stat,#lineup{transition:none}}
 </style></head><body class="bars">
-<div id="view"></div><div id="vig"></div>
+<div id="view"></div><div id="grade"></div><div id="vig"></div>
 <div id="title"><div><h1>Jev, the bloodhound</h1><p>One logo. A field of look-alikes. The code never sees the picture.</p></div></div>
 <div id="cap"><b id="capk"></b><span id="capt"></span></div>
 <div id="stat"></div>
 <div id="lineup">
  <figure><img id="refimg" alt="reference logo">reference</figure>
  <figure class="win"><canvas id="crop" width="256" height="256" aria-label="the dog's find"></canvas>the find<div class="bar" style="width:71%"></div>71%</figure>
- <figure class="lose"><canvas id="stranger" width="256" height="256" aria-label="best random crop"></canvas>best stranger<div class="bar" style="width:6%"></div>6%</figure>
+ <figure class="lose"><div class="none">5 random crops</div>best one<div class="bar" style="width:6%"></div>6%</figure>
 </div>
 <div id="end"><div><h2>Found in 9 Jev calls · 1.7 s</h2><p>The search you just watched is the real run, step for step.</p></div></div>
 <div id="ui"><button id="replay">↺ Replay</button><a href="3d.html" style="align-self:center;color:#cbbfc6;font-size:14px">play it yourself</a></div>
@@ -60,7 +62,7 @@ const $=id=>document.getElementById(id);
 const REC=new URLSearchParams(location.search).has('rec');
 if(REC)document.body.classList.add('rec');
 const trail=SIM,W=trail.size[0],H=trail.size[1];
-const MAT_W=16,S=MAT_W/W,MAT_H=H*S;               // metres per image pixel
+const MAT_W=11,S=MAT_W/W,MAT_H=H*S;               // metres per image pixel
 const P=(px,py)=>new THREE.Vector3((px-W/2)*S,0,(py-H/2)*S);
 const sweep=trail.log[0],zoom=trail.log[1],pin=trail.log[2];
 const hotI=sweep.noul.indexOf(Math.max(...sweep.noul)),hot=sweep.tiles[hotI];
@@ -73,10 +75,16 @@ renderer.setPixelRatio(REC?1:Math.min(devicePixelRatio,2));
 renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $('view').appendChild(renderer.domElement);
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x2a1420);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x3a1a28);
 scene.fog=new THREE.FogExp2(0x5a3446,0.006);
 const cam=new THREE.PerspectiveCamera(38,16/9,0.05,800);
 const spark=new SparkRenderer({renderer});scene.add(spark);
+// sky: Atlas reconstructs ground and trees, not the sky, so paint the dusk sky behind them (colours sampled from the Atlas image)
+{const g=new THREE.SphereGeometry(400,48,24),m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
+ vertexShader:'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'varying vec3 d;void main(){float h=clamp(d.y,0.,1.);vec3 top=vec3(.40,.18,.26),mid=vec3(.62,.26,.33),hor=vec3(.86,.42,.45);vec3 c=mix(hor,mid,smoothstep(.0,.12,h));c=mix(c,top,smoothstep(.12,.55,h));c=mix(vec3(.16,.08,.12),c,smoothstep(-.08,.01,d.y));gl_FragColor=vec4(c,1.);}'});
+ const sky=new THREE.Mesh(g,m);sky.renderOrder=-10;scene.add(sky);addEventListener('film-frame',()=>sky.position.copy(cam.position))}
+
 
 // Atlas world: level its ground plane (fitted from Atlas depth) and centre the clearing at the origin.
 const world=new THREE.Group();scene.add(world);
@@ -97,42 +105,44 @@ scene.add(sun);const rim=new THREE.DirectionalLight(0xff6fae,1.1);rim.position.s
 const hay=new Image();hay.src=HAY;$('refimg').src=REF;
 const hayTex=new THREE.Texture(hay);hayTex.colorSpace=THREE.SRGBColorSpace;hayTex.anisotropy=8;
 const mat=new THREE.Mesh(new THREE.PlaneGeometry(MAT_W,MAT_H),new THREE.MeshStandardMaterial({map:hayTex,bumpMap:hayTex,bumpScale:0.6,roughness:.86,metalness:0}));
-mat.rotation.x=-Math.PI/2;mat.position.y=0.012;mat.receiveShadow=true;scene.add(mat);
-const hem=new THREE.Mesh(new THREE.PlaneGeometry(MAT_W+0.25,MAT_H+0.25),new THREE.MeshStandardMaterial({color:0x1b1418,roughness:.95}));
-hem.rotation.x=-Math.PI/2;hem.position.y=0.008;hem.receiveShadow=true;scene.add(hem);
+mat.rotation.x=-Math.PI/2;mat.position.y=0.11;mat.receiveShadow=true;scene.add(mat);
+const hem=new THREE.Mesh(new THREE.BoxGeometry(MAT_W+0.12,MAT_H+0.12,0.1),new THREE.MeshStandardMaterial({color:0x1b1418,roughness:.95}));
+hem.rotation.x=-Math.PI/2;hem.position.y=0.055;hem.receiveShadow=true;scene.add(hem);
 const shadowCatcher=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.ShadowMaterial({opacity:.38}));
-shadowCatcher.rotation.x=-Math.PI/2;shadowCatcher.position.y=0.004;shadowCatcher.receiveShadow=true;scene.add(shadowCatcher);
+shadowCatcher.rotation.x=-Math.PI/2;shadowCatcher.position.y=0.03;shadowCatcher.receiveShadow=true;scene.add(shadowCatcher);
 
 // ---------------- scent pillars: one per tile, height = Jev's probability ----------------
 const fx=new THREE.Group();scene.add(fx);
-const pillarGeo=new THREE.BoxGeometry(1,1,1);pillarGeo.translate(0,.5,0);
+const pillarGeo=new THREE.CylinderGeometry(.5,.5,1,20,1,true);pillarGeo.translate(0,.5,0);
 const beamMat=c=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
  uniforms:{c:{value:new THREE.Color(c)},a:{value:0}},
  vertexShader:'varying vec3 vp;void main(){vp=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:'uniform vec3 c;uniform float a;varying vec3 vp;void main(){float e=max(abs(vp.x),abs(vp.z))*2.;float f=(1.-vp.y)*(.35+.65*smoothstep(.55,1.,e));gl_FragColor=vec4(c*f*a,1.);}'});
+ fragmentShader:'uniform vec3 c;uniform float a;varying vec3 vp;void main(){float e=max(abs(vp.x),abs(vp.z))*2.;float f=(1.-vp.y)*(1.-vp.y)*(.55+.45*(1.-e));gl_FragColor=vec4(c*f*a,1.);}'});
 function tileFx(r,p,rel,hotOne){
  const w=(r[2]-r[0])*S,h=(r[3]-r[1])*S,c=P((r[0]+r[2])/2,(r[1]+r[3])/2);
  const g=new THREE.Group();g.position.copy(c);
  const col=hotOne?0xff2a8c:new THREE.Color(0x25e3a0).lerp(new THREE.Color(0x9fe8ff),1-rel).getHex();
- const beam=new THREE.Mesh(pillarGeo,beamMat(col));beam.scale.set(w*.96,0.001,h*.96);g.add(beam);
- const floor=new THREE.Mesh(new THREE.PlaneGeometry(w*.96,h*.96).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));floor.position.y=.02;g.add(floor);
- const edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(w*.96,h*.96).rotateX(-Math.PI/2)),new THREE.LineBasicMaterial({color:hotOne?0xffd0e6:0xeafff6,transparent:true,opacity:0}));edge.position.y=.025;g.add(edge);
- g.userData={beam,floor,edge,p,rel,hotOne,tall:0.06+Math.pow(p,1.6)*3.2};fx.add(g);return g}
+ const rw=hotOne?.16:.09,beam=new THREE.Mesh(pillarGeo,beamMat(col));beam.scale.set(rw,0.001,rw);g.add(beam);
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(w*.96,h*.96).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));floor.position.y=.13;g.add(floor);
+ const edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(w*.96,h*.96).rotateX(-Math.PI/2)),new THREE.LineBasicMaterial({color:hotOne?0xffd0e6:0xeafff6,transparent:true,opacity:0}));edge.position.y=.135;g.add(edge);
+ g.userData={beam,floor,edge,p,rel,hotOne,tall:0.1+Math.pow(p,1.3)*3.8};fx.add(g);return g}
 function rank(ns){const lo=Math.min(...ns),hi=Math.max(...ns);return ns.map(n=>(n-lo)/(hi-lo||1))}
 const sweepFx=sweep.tiles.map((r,i)=>tileFx(r,sweep.noul[i],rank(sweep.noul)[i],i===hotI));
 const zoomFx=zoom.tiles.map((r,i)=>tileFx(r,zoom.noul[i],rank(zoom.noul)[i],i===subI));
 function showTiles(set,k,heightK=1){set.forEach((g,i)=>{const u=g.userData,stag=THREE.MathUtils.clamp(k*1.6-i/set.length*.6,0,1),e=1-Math.pow(1-stag,3);
- u.beam.scale.y=Math.max(.001,u.tall*e*heightK);u.beam.material.uniforms.a.value=e*(.16+.5*u.rel)*(u.hotOne?1.2:1);
+ u.beam.scale.y=Math.max(.001,u.tall*e*heightK);u.beam.material.uniforms.a.value=e*(.55+.9*u.rel)*(u.hotOne?1.3:1);
  u.floor.material.opacity=e*(.06+.22*u.rel)*(u.hotOne?1.5:1);u.edge.material.opacity=e*.4;g.visible=e>0.001})}
 function fadeTiles(set,a){set.forEach(g=>{const u=g.userData;u.beam.material.uniforms.a.value*=a;u.floor.material.opacity*=a;u.edge.material.opacity*=a;g.visible=a>.001})}
 
 // pinpoint box brackets + final beam
 const box=pin.box,bc=P((box[0]+box[2])/2,(box[1]+box[3])/2),bw=(box[2]-box[0])*S,bh=(box[3]-box[1])*S;
-const bracket=new THREE.Group();bracket.position.copy(bc).setY(.03);fx.add(bracket);
-{const m=new THREE.LineBasicMaterial({color:0x25e3a0,transparent:true,opacity:0});const k=.35;
- for(const[sx,sz]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const x=sx*bw/2,z=sz*bh/2;
-  const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x-sx*bw*k,0,z),new THREE.Vector3(x,0,z),new THREE.Vector3(x,0,z-sz*bh*k)]);bracket.add(new THREE.Line(g,m))}
- bracket.userData.m=m}
+const bracket=new THREE.Group();bracket.position.copy(bc).setY(.14);fx.add(bracket);
+{const m=new THREE.MeshBasicMaterial({color:0x4dffc0,transparent:true,opacity:0,depthWrite:false});const k=.42,th=.014,pad=.05,W2=bw/2+pad,H2=bh/2+pad;
+ for(const[sx,sz]of[[-1,-1],[1,-1],[1,1],[-1,1]]){
+  const a=new THREE.Mesh(new THREE.BoxGeometry(W2*2*k,th,th),m);a.position.set(sx*(W2-W2*k),0,sz*H2);bracket.add(a);
+  const b=new THREE.Mesh(new THREE.BoxGeometry(th,th,H2*2*k),m);b.position.set(sx*W2,0,sz*(H2-H2*k));bracket.add(b)}
+ const ring=new THREE.Mesh(new THREE.RingGeometry(.9,1,64).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x4dffc0,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));bracket.add(ring);
+ bracket.userData.m=m;bracket.userData.ring=ring}
 const finalBeam=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,1,32,1,true).translate(0,.5,0),beamMat(0xff2a8c));finalBeam.position.copy(bc);finalBeam.scale.y=.001;fx.add(finalBeam);
 const glow=new THREE.PointLight(0xff3d96,0,6,1.6);glow.position.copy(bc).setY(.4);scene.add(glow);
 
@@ -146,9 +156,9 @@ const dog=new THREE.Group();scene.add(dog);let mixer=null,walkAct=null,dogModel=
 const DOG_LEN=0.95;
 
 // ---------------- the story: dog path + camera shots ----------------
-const Pt=(x,z)=>new THREE.Vector3(x,0,z);
+const K=MAT_W/16;const Pt=(x,z)=>new THREE.Vector3(x*K,0,z*K);
 const nearHot=P((hot[0]+hot[2])/2,(hot[1]+hot[3])/2);
-const stand=(target,back)=>{const v=target.clone().sub(back);v.y=0;v.setLength(DOG_LEN*.55);return target.clone().sub(v)};
+const stand=(target,back)=>{const v=target.clone().sub(back);v.y=0;v.setLength(DOG_LEN*.3);return target.clone().sub(v)};
 // keyframes: [time, position, mode]; mode: walk | sniff | stand
 const path=[
  [0.0, Pt(-13.5,8.6),'walk'],
@@ -178,14 +188,14 @@ const yawCache=[];for(let f=0;f<=DUR*30;f++)yawCache.push(dogAt(f/30).yaw);
 function yawAt(t){const f=Math.round(t*30);let sx=0,sy=0;for(let d=-12;d<=12;d++){const y=yawCache[THREE.MathUtils.clamp(f+d,0,yawCache.length-1)];sx+=Math.cos(y);sy+=Math.sin(y)}return Math.atan2(sy,sx)}
 
 // cameras: each shot is (t0,t1, fromPos,toPos, fromLook,toLook, fov) - look targets can follow the dog
-const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);const VK=(x,y,z)=>new THREE.Vector3(x*K,y*K,z*K);
 const shots=[
- {t:[0,5.2], p:[V(-24,9,22),V(-19,5.5,17)], l:[V(-6,0,2),V(-8,0.4,4)], fov:[34,34]},
+ {t:[0,5.2], p:[VK(-25,4.2,23),VK(-20,2.6,18)], l:[VK(-4,2.2,-6),VK(-6,1.4,-2)], fov:[40,40]},
  {t:[5.2,10.2], p:'chase', fov:[42,40]},
- {t:[10.2,16], p:[V(-1,17,13),V(0,19,6.5)], l:[V(0,0,.3),V(0,0,0)], fov:[46,46]},
+ {t:[10.2,16], p:[VK(-11,6.5,15),VK(-5,7.5,14)], l:[VK(0,0,-.5),VK(1,0,-.5)], fov:[44,44]},
  {t:[16,22], p:'side', fov:[36,34]},
  {t:[22,28], p:'orbitHot', fov:[38,36]},
- {t:[28,34], p:'nose', fov:[30,26]},
+ {t:[28,34], p:'nose', fov:[34,30]},
  {t:[34,39], p:'lineup', fov:[32,32]},
  {t:[39,46], p:'hero', fov:[36,40]}];
 const ease=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
@@ -197,8 +207,8 @@ function camAt(t,d){
  if(Array.isArray(s.p)){pos=s.p[0].clone().lerp(s.p[1],e);look=s.l[0].clone().lerp(s.l[1],e)}
  else if(s.p==='chase'){pos=dp.clone().addScaledVector(fw,-2.6+0.6*e).addScaledVector(rt,1.0-.4*e).setY(.55+.1*e);look=dp.clone().addScaledVector(fw,3).setY(.35)}
  else if(s.p==='side'){pos=dp.clone().addScaledVector(rt,3.4).addScaledVector(fw,1.2-1.6*e).setY(.9);look=dp.clone().addScaledVector(fw,.6).setY(.35)}
- else if(s.p==='orbitHot'){const a=-0.6+1.1*e,c=nearHot;pos=c.clone().add(V(Math.cos(a)*4.6,1.6-.5*e,Math.sin(a)*4.6));look=c.clone().setY(.15)}
- else if(s.p==='nose'){pos=FOUND.clone().addScaledVector(rt,-1.15).addScaledVector(fw,.55-.25*e).setY(.22+.05*e);look=FOUND.clone().setY(.08)}
+ else if(s.p==='orbitHot'){const a=-0.6+1.1*e,c=nearHot;pos=c.clone().add(V(Math.cos(a)*3.3,1.2-.4*e,Math.sin(a)*3.3));look=c.clone().setY(.15)}
+ else if(s.p==='nose'){pos=FOUND.clone().addScaledVector(rt,-1.9).addScaledVector(fw,.2-.5*e).setY(.42-.08*e);look=FOUND.clone().addScaledVector(fw,-.3).setY(.24)}
  else if(s.p==='lineup'){const a=1.9+.35*e;pos=FOUND.clone().add(V(Math.cos(a)*2.4,.9,Math.sin(a)*2.4));look=FOUND.clone().addScaledVector(rt,-.9).setY(.35)}
  else {const a=2.3+1.5*e,r=2.6+2.2*e;pos=FOUND.clone().add(V(Math.cos(a)*r,.6+2.6*e,Math.sin(a)*r));look=FOUND.clone().setY(.45+.3*e)}
  return {pos,look,fov:THREE.MathUtils.lerp(s.fov[0],s.fov[1],e)}}
@@ -225,13 +235,14 @@ function overlays(t){
 // lineup crops from the real image
 hay.onload=()=>{hayTex.needsUpdate=true;
  const g=$('crop').getContext('2d'),[x0,y0,x1,y1]=box,pad=14;g.drawImage(hay,x0-pad,y0-pad,x1-x0+2*pad,y1-y0+2*pad,0,0,256,256);
- const s=$('stranger').getContext('2d');s.drawImage(hay,402,190,x1-x0+2*pad,y1-y0+2*pad,0,0,256,256)};
+ };
 
 // ---------------- frame ----------------
 const clock={t:0};
 function frame(t){
  const d=dogAt(t),yaw=yawAt(t);
  dog.position.copy(d.pos);dog.rotation.y=yaw;
+ {const ex=Math.abs(d.pos.x)-MAT_W/2,ez=Math.abs(d.pos.z)-MAT_H/2;dog.position.y=0.11*THREE.MathUtils.smoothstep(-Math.max(ex,ez),-0.15,0.15)}
  // walk cycle runs while moving, eases to a stop while sniffing
  if(mixer){const sp=d.mode==='walk'?1:0;walkAct.timeScale=sp;mixer.setTime(walkT(t))}
  const sn=d.mode==='sniff'?1:0,sb=sniffBlend(t);
@@ -239,10 +250,11 @@ function frame(t){
  // tiles
  showTiles(sweepFx,THREE.MathUtils.clamp((t-10.6)/1.6,0,1));
  if(t>16.4)fadeTiles(sweepFx.filter((g,i)=>i!==hotI),1-THREE.MathUtils.clamp((t-16.4)/1.4,0,1));
- if(t>28.6)fadeTiles(sweepFx,1-THREE.MathUtils.clamp((t-28.6)/1,0,1));
+ if(t>23)fadeTiles(sweepFx,1-THREE.MathUtils.clamp((t-23)/1.2,0,1));
  showTiles(zoomFx,THREE.MathUtils.clamp((t-23)/1.2,0,1),.8);
  if(t>28.6)fadeTiles(zoomFx,1-THREE.MathUtils.clamp((t-28.6)/1,0,1));
  const bk=THREE.MathUtils.clamp((t-31)/.8,0,1);bracket.userData.m.opacity=bk;bracket.scale.setScalar(1+3*(1-ease(bk)));
+ {const rp=((t-31.6)%1.6+1.6)%1.6/1.6,r=bracket.userData.ring;r.visible=t>31.6;r.scale.setScalar(.12+rp*.6);r.material.opacity=(1-rp)*.8*bk}
  const fb=THREE.MathUtils.clamp((t-38.6)/2.2,0,1);finalBeam.scale.y=Math.max(.001,9*ease(fb));finalBeam.material.uniforms.a.value=fb*(0.9+.1*Math.sin(t*4));
  glow.intensity=6*fb+2.5*bk;
  // scent motes from the nose while sniffing
@@ -250,7 +262,7 @@ function frame(t){
  for(let i=0;i<60;i++){const f=((t*.7+i/60)%1),a=i*2.399;mp.setXYZ(i,nose.x+Math.cos(a)*f*.35,nose.y+f*.5,nose.z+Math.sin(a)*f*.35)}
  mp.needsUpdate=true;motes.material.opacity=.55*sb;
  const c=camAt(t,{pos:d.pos,yaw});cam.position.copy(c.pos);cam.lookAt(c.look);cam.fov=c.fov;cam.updateProjectionMatrix();
- overlays(t);}
+ dispatchEvent(new Event('film-frame'));overlays(t);}
 // accumulated walk time (so the gait pauses instead of jumping)
 const walkTab=[0];for(let f=1;f<=DUR*30;f++)walkTab.push(walkTab[f-1]+(dogAt((f-.5)/30).mode==='walk'?1/30:0));
 const walkT=t=>walkTab[THREE.MathUtils.clamp(Math.round(t*30),0,walkTab.length-1)]*1.25;
@@ -271,8 +283,11 @@ mixer=new THREE.AnimationMixer(gltf.scene);walkAct=mixer.clipAction(gltf.animati
 if(splat)await splat.initialized;
 $('load').remove();
 
-async function settle(){for(let i=0;i<40;i++){renderer.render(scene,cam);await new Promise(r=>requestAnimationFrame(r));if(!spark.sorting&&!spark.sortDirty&&i>2)break}renderer.render(scene,cam)}
-window.film={duration:DUR,async seek(t){frame(t);await settle()},ready:true};
+async function settle(){for(let pass=0;pass<4;pass++){renderer.render(scene,cam);const t0=performance.now();
+ while((spark.sorting||spark.sortDirty)&&performance.now()-t0<4000)await new Promise(r=>setTimeout(r,15));
+ if(pass>0&&!spark.sortDirty)break}
+ renderer.render(scene,cam);await new Promise(r=>requestAnimationFrame(r))}
+window.film={duration:DUR,async seek(t){frame(t);await settle()},frame,render:()=>renderer.render(scene,cam),spark,ready:true};
 if(!REC){let start=performance.now();$('replay').onclick=()=>start=performance.now();
  renderer.setAnimationLoop(()=>{const t=Math.min((performance.now()-start)/1000,DUR);frame(t);renderer.render(scene,cam)})}
 </script>
