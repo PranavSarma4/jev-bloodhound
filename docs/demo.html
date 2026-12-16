@@ -9,7 +9,6 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.45 Geist,system-ui,sans-serif;overflow:hidden}
 #view{position:fixed;inset:0;filter:brightness(.8) contrast(1.12) saturate(1.12)}#view canvas{display:block;width:100%;height:100%}
-#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,transparent 55%,rgba(10,4,8,.55) 100%)}
 #grade{position:fixed;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(150,30,90,.36),rgba(120,40,90,.14) 45%,rgba(20,6,24,.28));mix-blend-mode:soft-light}
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,transparent 55%,rgba(0,0,0,.55))}
 .layer{position:fixed;inset:0;pointer-events:none;opacity:0}
@@ -45,6 +44,7 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.45 G
 #atlas .views{display:grid;grid-template-columns:repeat(5,1fr);gap:.4vw}#atlas .views img{border-radius:6px;box-shadow:none}
 #atlas .arrow{color:var(--mint);font-size:clamp(20px,2vw,34px);opacity:0}
 #atlas h2{position:absolute;left:5vw;top:5vh;margin:0;font-size:clamp(20px,2.2vw,34px)}
+#atlas .sub{position:absolute;left:5vw;top:calc(5vh + clamp(28px,3vw,46px));margin:0;color:#c9b8c4;font-size:clamp(12px,1.1vw,17px)}
 #prompt{padding:1.2em;border:1px solid #3a2f3e;border-radius:12px;background:#140e18}
 /* lower label */
 #label{position:fixed;left:50%;bottom:9vh;transform:translateX(-50%);text-align:center;opacity:0;pointer-events:none}
@@ -64,7 +64,7 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.45 G
 #ui button{font:500 14px Geist,system-ui,sans-serif;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(10,8,12,.6);color:var(--ink);cursor:pointer}
 .rec #ui{display:none}
 </style></head><body class="bars">
-<div id="view"></div><div id="vig"></div><div id="grade" class="layer" style="opacity:1"></div><div id="vig" class="layer" style="opacity:1"></div>
+<div id="view"></div><div id="grade" class="layer" style="opacity:1"></div><div id="vig" class="layer" style="opacity:1"></div>
 
 <div id="hook" class="layer"><div><h1>One logo. 1,463 fakes. Found in 1.7 s.</h1><p>And the code never looked at the picture.</p></div></div>
 
@@ -74,7 +74,7 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.45 G
 <div id="code" class="layer"><div class="k" id="codek"></div><h2 id="codeh"></h2><div class="file" id="codef"></div><pre id="codepre"></pre><p class="note" id="coden"></p></div>
 <div id="chip" class="layer"></div>
 
-<div id="atlas" class="layer"><h2>How the world was built: <span style="color:var(--mint)">World Labs Atlas</span></h2>
+<div id="atlas" class="layer"><h2>How the world was built: <span style="color:var(--mint)">World Labs Atlas</span></h2><p class="sub">One prompt → an image with depth → 10 new views → 2 million Gaussian splats</p>
  <div class="row">
   <div class="card" id="a0"><div class="k">1 · prompt</div><div id="prompt" class="t"></div></div>
   <div class="arrow" id="r0">→</div>
@@ -247,7 +247,7 @@ const KW=new Set(['def','return','for','in','with','as','while','if','continue',
 const hlCode=s=>{let o='';const re=/(#.*$)|(f?"[^"]*"|f?'[^']*')|([A-Za-z_]\w*)|([^A-Za-z_#"']+|.)/g;let m;
  while((m=re.exec(s))){if(m[1])o+=`<span class="cm">${esc(m[1])}</span>`;else if(m[2])o+=`<span class="st">${esc(m[2])}</span>`;
   else if(m[3])o+=KW.has(m[3])?`<span class="kw">${m[3]}</span>`:(/^[A-Z]/.test(m[3])?`<span class="fn">${m[3]}</span>`:m[3]);else o+=esc(m[4])}return o};
-const codeBeats={codeIntro:['the handler','Code never sees pixels','ask',[0,1],'Every question goes to Jev, with only the reference logo and a tile. The code just keeps the odds.'],
+const codeBeats={codeIntro:['the handler','The code can’t see pixels. Jev can.','ask',[0,1],'So the code works like a bloodhound handler: it shows Jev the reference logo and a piece of the image, keeps the odds, and follows the strongest scent.'],
  sweep:['sweep · 1.1 s','32 tiles, 6 requests at once','sweep',[0,5,8,9],'Each tile gets one Noul: does it contain the logo shown in reference?'],
  rank:['rank, don’t threshold','Follow the strongest scent','hunt',[2,3,5,6],'Probabilities are ranked against each other, best first. The hottest tile scores 0.62.'],
  zoom:['zoom · 0.19 s','Split and sniff again','hunt',[11,12],'The hot tile is split into 6 and asked again. The top child scores 0.57.'],
@@ -261,7 +261,7 @@ function setCode(b){const[k,h,key,hl,note]=codeBeats[b];if(lastCode===b)return;l
 for(let i=0;i<10;i++){const im=document.createElement('img');im.src=`film/atlas/view${i}.jpg`;im.alt=`generated view ${i+1}`;$('views').appendChild(im)}
 const PROMPT='A vast flat open clearing in a misty pine forest at dusk. The foreground and middle ground are wide, level, open ground of short dry grass and packed earth with nothing on it, stretching far ahead. Tall dark pine trees ring the clearing at the far edges. Low fog drifts between the trunks, and the sky glows deep magenta and pink above the treeline with the last warm sunlight.';
 const labels=[['splats','posedImages2Splats','10 views → 2,000,000 Gaussian splats, rendered live in the browser with Spark'],
- ['extrude','the maze','All 1,463 icons traced from the puzzle and raised into slabs'],['payoff','found','']];
+ ['extrude','the maze','All 1,463 icons traced from the puzzle and raised into slabs'],['dog','the dog','A 3D stand-in, brought to life with Runway Aleph'],['payoff','found','']];
 function overlays(t){
  $('hook').style.opacity=fade(t,.3,B.hook[1]);
  $('problem').style.opacity=fade(t,B.problem[0],B.problem[1],.5);$('hayimg').style.transform=`scale(${1+3.2*ease(kB(t,'problem'))})`;
