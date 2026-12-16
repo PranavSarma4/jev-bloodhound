@@ -50,9 +50,6 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.45 G
 #label{position:fixed;left:50%;bottom:9vh;transform:translateX(-50%);text-align:center;opacity:0;pointer-events:none}
 #label span{display:block;font-size:clamp(16px,1.8vw,28px);font-weight:500;text-shadow:0 2px 18px rgba(0,0,0,.85)}
 /* split compare */
-#cmp{display:grid;grid-template-columns:1fr 1fr;gap:0;}
-#cmp div{position:relative;border-right:2px solid rgba(255,255,255,.7)}
-#cmp b{position:absolute;left:1.4vw;top:9vh;background:rgba(8,6,12,.7);padding:.4em .8em;border-radius:8px;font-weight:500;font-size:clamp(12px,1.05vw,16px)}
 /* end */
 #endc{display:grid;place-items:center;text-align:center}
 #endc h2{margin:0;font-size:clamp(32px,4.8vw,76px);letter-spacing:-.02em;text-shadow:0 4px 40px rgba(0,0,0,.7)}
@@ -83,10 +80,9 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.45 G
   <div class="card" id="a2"><div class="k">3 · atlasGenerate · 10 new views</div><div class="views" id="views"></div></div>
  </div></div>
 
-<div id="cmp" class="layer"><div><b>3D stand-in</b></div><div style="border:0"><b>Runway Aleph</b></div></div>
 <div id="label"><div class="k" id="labk"></div><span id="labt"></span></div>
 <div id="endc" class="layer"><div><h2>Nine Jev calls. 1.7 s. Found.</h2><p>github.com/PranavSarma4/jev-bloodhound</p>
- <div class="row"><span>Search: Jev by @typesafeai</span><span>World: World Labs Atlas</span><span>Dog: Runway Aleph</span></div></div></div>
+ <div class="row"><span>Search: Jev by @typesafeai</span><span>World: World Labs Atlas</span><span>Dog model: HonDaMcd (CC BY 4.0)</span></div></div></div>
 <div id="ui"><button id="replay">↺ Replay</button></div>
 <div id="load">Loading…</div>
 
@@ -261,7 +257,7 @@ function setCode(b){const[k,h,key,hl,note]=codeBeats[b];if(lastCode===b)return;l
 for(let i=0;i<10;i++){const im=document.createElement('img');im.src=`film/atlas/view${i}.jpg`;im.alt=`generated view ${i+1}`;$('views').appendChild(im)}
 const PROMPT='A vast flat open clearing in a misty pine forest at dusk. The foreground and middle ground are wide, level, open ground of short dry grass and packed earth with nothing on it, stretching far ahead. Tall dark pine trees ring the clearing at the far edges. Low fog drifts between the trunks, and the sky glows deep magenta and pink above the treeline with the last warm sunlight.';
 const labels=[['splats','posedImages2Splats','10 views → 2,000,000 Gaussian splats, rendered live in the browser with Spark'],
- ['extrude','the maze','All 1,463 icons traced from the puzzle and raised into slabs'],['dog','the dog','A 3D stand-in, brought to life with Runway Aleph'],['payoff','found','']];
+ ['extrude','the maze','All 1,463 icons traced from the puzzle and raised into slabs'],['dog','the find','The dog stops at the one real logo'],['payoff','found','']];
 function overlays(t){
  $('hook').style.opacity=fade(t,.3,B.hook[1]);
  $('problem').style.opacity=fade(t,B.problem[0],B.problem[1],.5);$('hayimg').style.transform=`scale(${1+3.2*ease(kB(t,'problem'))})`;
@@ -272,7 +268,6 @@ function overlays(t){
  const n=Math.floor(PROMPT.length*clamp((t-B.prompt[0]-.4)/2.6,0,1));$('prompt').textContent=PROMPT.slice(0,n);
  [['a0','r0',B.prompt[0]],['a1','r1',B.depth[0]],['a2',null,B.views[0]]].forEach(([c,r,s])=>{const k=sm(s,s+.6,t);$(c).style.opacity=k;$(c).style.transform=`translateY(${16*(1-k)}px)`;if(r)$(r).style.opacity=sm(s+3,s+3.5,t)});
  $('a1dep').style.opacity=sm(B.depth[0]+1.5,B.depth[0]+2.2,t);
- $('cmp').style.opacity=fade(t,B.dog[0],B.dog[1]);
  const lb=labels.find(([b])=>inB(t,b));if(lb&&lb[2]){$('labk').textContent=lb[1];$('labt').textContent=lb[2];$('label').style.opacity=fade(t,B[lb[0]][0],B[lb[0]][1])}else $('label').style.opacity=0;
  $('endc').style.opacity=sm(B.payoff[0]+6,B.payoff[0]+7,t)}
 
