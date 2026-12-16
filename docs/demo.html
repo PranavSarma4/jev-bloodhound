@@ -224,8 +224,8 @@ function storyT(t){if(t<B.hook[1])return T_FOUND-6+t;if(t<B.codeIntro[0])return 
 const V=(x,y,z)=>new THREE.Vector3(x,y,z),C=V(0,0,0);
 function camFor(t,d,yaw){const fw=V(Math.cos(yaw),0,-Math.sin(yaw)),rt=V(Math.sin(yaw),0,Math.cos(yaw)),dp=d.p;let pos,look,fov=38,off=0;
  if(inB(t,'hook')){const e=ease(kB(t,'hook'));pos=dp.clone().addScaledVector(fw,-2-4*(1-e)).addScaledVector(rt,1.2*(1-e)+.5).setY(2.2+13*(1-e));look=dp.clone().addScaledVector(fw,1.5+2*(1-e)).setY(.3);fov=40}
- else if(t<B.codeIntro[1]){const e=ease(sm(B.codeIntro[0],B.codeIntro[1],t));pos=V(-9,30-2*e,24-2*e);look=V(3,0,0);fov=44;off=.18}
- else if(inB(t,'sweep')){const e=ease(kB(t,'sweep'));pos=V(-9+5*e,28,22-2*e);look=V(3+1*e,0,0);fov=44;off=.18}
+ else if(t<B.codeIntro[1]){const e=ease(sm(B.codeIntro[0],B.codeIntro[1],t));pos=V(-7,16.5-.5*e,15-1*e);look=V(3,0,-1);fov=46;off=.18}
+ else if(inB(t,'sweep')){const e=ease(kB(t,'sweep'));pos=V(-7+4*e,16,14-1*e);look=V(3+1*e,0,-1);fov=46;off=.18}
  else if(inB(t,'rank')){const e=ease(kB(t,'rank'));const c=P(...sweep.tiles[hotI].slice(0,2).map((v,i)=>(v+sweep.tiles[hotI][i+2])/2));pos=c.clone().add(V(-9+3*e,10-2*e,14-3*e));look=c.clone();fov=40;off=.18}
  else if(inB(t,'zoom')){const e=ease(kB(t,'zoom'));const r=sweep.tiles[hotI],c=P((r[0]+r[2])/2,(r[1]+r[3])/2);pos=c.clone().add(V(-3.5+1.5*e,9-3*e,6-2*e));look=c.clone();fov=42;off=.18}
  else if(inB(t,'box')){const e=ease(kB(t,'box'));pos=LOGO.clone().add(V(-1.4+.5*e,SLAB_H+5-2.2*e,2.4-.9*e));look=LOGO.clone().setY(SLAB_H);fov=38;off=.18}
