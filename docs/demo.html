@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jev bloodhound: demo</title>
-<meta name="description" content="Demo of Jev bloodhound: how the code finds one logo among 1,463 look-alikes without seeing the picture, and how the 3D world was built with World Labs Atlas.">
+<meta name="description" content="Demo of Jev bloodhound: how the code finds one logo among 1,462 look-alikes without seeing the picture, and how the 3D world was built with World Labs Atlas.">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{--pink:#ff1e82;--mint:#25e3a0;--ink:#f6f1f4;--dim:#b9adb4}
@@ -36,15 +36,15 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.45 G
 #chip{position:fixed;right:3.2vw;top:9vh;font-variant-numeric:tabular-nums;font-size:clamp(12px,1vw,15px);color:#d9cfd5;text-shadow:0 1px 10px #000}
 #chip i{font-style:normal;color:var(--mint)}
 /* atlas */
-#atlas{background:#0b0710;padding:9vh 5vw}
+#atlas{background:#0b0710;padding:17vh 5vw 10vh}
 #atlas .row{display:flex;align-items:center;gap:2vw;height:100%}
 #atlas .card{flex:1;min-width:0;opacity:0;transform:translateY(16px)}
 #atlas .card img{width:100%;border-radius:12px;display:block;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 #atlas .card .k{margin-bottom:.6em}#atlas .card .t{font:400 clamp(11px,.95vw,15px)/1.5 'Geist Mono',monospace;color:#e9e2e6}
 #atlas .views{display:grid;grid-template-columns:repeat(5,1fr);gap:.4vw}#atlas .views img{border-radius:6px;box-shadow:none}
 #atlas .arrow{color:var(--mint);font-size:clamp(20px,2vw,34px);opacity:0}
-#atlas h2{position:absolute;left:5vw;top:5vh;margin:0;font-size:clamp(20px,2.2vw,34px)}
-#atlas .sub{position:absolute;left:5vw;top:calc(5vh + clamp(28px,3vw,46px));margin:0;color:#c9b8c4;font-size:clamp(12px,1.1vw,17px)}
+#atlas h2{position:absolute;left:5vw;top:9.5vh;margin:0;font-size:clamp(20px,2.2vw,34px)}
+#atlas .sub{position:absolute;left:5vw;top:calc(9.5vh + clamp(28px,3vw,46px));margin:0;color:#c9b8c4;font-size:clamp(12px,1.1vw,17px)}
 #prompt{padding:1.2em;border:1px solid #3a2f3e;border-radius:12px;background:#140e18}
 /* lower label */
 #label{position:fixed;left:50%;bottom:9vh;transform:translateX(-50%);text-align:center;opacity:0;pointer-events:none}
@@ -63,10 +63,10 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.45 G
 </style></head><body class="bars">
 <div id="view"></div><div id="grade" class="layer" style="opacity:1"></div><div id="vig" class="layer" style="opacity:1"></div>
 
-<div id="hook" class="layer"><div><h1>One logo. 1,463 fakes. Found in 1.7 s.</h1><p>And the code never looked at the picture.</p></div></div>
+<div id="hook" class="layer"><div><h1>One logo. 1,462 fakes. Found in 1.7 s.</h1><p>And the code never looked at the picture.</p></div></div>
 
 <div id="problem" class="layer"><div class="stage"><img id="hayimg" alt="the puzzle"></div>
- <aside><div class="k">find this</div><img id="refimg" alt="reference logo"><div>among 1,463 look-alike icons</div></aside></div>
+ <aside><div class="k">find this</div><img id="refimg" alt="reference logo"><div>among 1,462 look-alike icons</div></aside></div>
 
 <div id="code" class="layer"><div class="k" id="codek"></div><h2 id="codeh"></h2><div class="file" id="codef"></div><pre id="codepre"></pre><p class="note" id="coden"></p></div>
 <div id="chip" class="layer"></div>
@@ -224,15 +224,15 @@ function storyT(t){if(t<B.hook[1])return T_FOUND-6+t;if(t<B.codeIntro[0])return 
 const V=(x,y,z)=>new THREE.Vector3(x,y,z),C=V(0,0,0);
 function camFor(t,d,yaw){const fw=V(Math.cos(yaw),0,-Math.sin(yaw)),rt=V(Math.sin(yaw),0,Math.cos(yaw)),dp=d.p;let pos,look,fov=38,off=0;
  if(inB(t,'hook')){const e=ease(kB(t,'hook'));pos=dp.clone().addScaledVector(fw,-2-4*(1-e)).addScaledVector(rt,1.2*(1-e)+.5).setY(2.2+13*(1-e));look=dp.clone().addScaledVector(fw,1.5+2*(1-e)).setY(.3);fov=40}
- else if(t<B.codeIntro[1]){const e=ease(sm(B.codeIntro[0],B.codeIntro[1],t));pos=V(-34+10*e,22-4*e,30-6*e);look=V(0,0,2);fov=40;off=.18}
+ else if(t<B.codeIntro[1]){const e=ease(sm(B.codeIntro[0],B.codeIntro[1],t));pos=V(-14,30-4*e,40-6*e);look=V(4,0,0);fov=42;off=.18}
  else if(inB(t,'sweep')){const e=ease(kB(t,'sweep'));pos=V(-14+8*e,26,34-4*e);look=V(4,0,0);fov=42;off=.18}
  else if(inB(t,'rank')){const e=ease(kB(t,'rank'));const c=P(...sweep.tiles[hotI].slice(0,2).map((v,i)=>(v+sweep.tiles[hotI][i+2])/2));pos=c.clone().add(V(-9+3*e,10-2*e,14-3*e));look=c.clone();fov=40;off=.18}
  else if(inB(t,'zoom')){const e=ease(kB(t,'zoom'));const r=sweep.tiles[hotI],c=P((r[0]+r[2])/2,(r[1]+r[3])/2);pos=c.clone().add(V(-3.5+1.5*e,9-3*e,6-2*e));look=c.clone();fov=42;off=.18}
  else if(inB(t,'box')){const e=ease(kB(t,'box'));pos=LOGO.clone().add(V(-1.4+.5*e,SLAB_H+5-2.2*e,2.4-.9*e));look=LOGO.clone().setY(SLAB_H);fov=38;off=.18}
  else if(inB(t,'lineup')){const e=ease(kB(t,'lineup'));const a=2.2+.5*e;pos=LOGO.clone().add(V(Math.cos(a)*3.4,SLAB_H+1.2,Math.sin(a)*3.4));look=LOGO.clone().setY(SLAB_H*.7);fov=40;off=.18}
- else if(t<B.splats[0]){const a=t*.05;pos=V(Math.cos(a)*40,18,Math.sin(a)*40);look=C;fov=40}
- else if(inB(t,'splats')){const e=ease(kB(t,'splats'));pos=V(0,3+30*(1-e),-14*0+18-6*e);pos=V(-30+22*e,34-26*e,40-22*e);look=V(0,0,-8*(1-e));fov=46}
- else if(inB(t,'extrude')){const e=ease(kB(t,'extrude'));const a=2.3+.5*e;pos=V(Math.cos(a)*30,20-8*e,Math.sin(a)*24);look=V(0,0,0);fov=40}
+ else if(t<B.splats[0]){pos=V(-10,13,32);look=V(0,1,-8);fov=46}
+ else if(inB(t,'splats')){const e=ease(kB(t,'splats'));pos=V(-10+2*e,13-5*e,32-14*e);look=V(0,1-1*e,-8*(1-e));fov=46}
+ else if(inB(t,'extrude')){const e=ease(kB(t,'extrude'));const a=2.3-.5*e;pos=V(Math.cos(a)*20,20-6*e,Math.sin(a)*18);look=V(0,0,0);fov=42}
  else if(inB(t,'dog')){const e=kB(t,'dog');pos=dp.clone().addScaledVector(rt,1.1).addScaledVector(fw,-1.3+.3*e).setY(2.0);look=dp.clone().addScaledVector(fw,.35).setY(.3);fov=40}
  else {const e=ease(kB(t,'payoff'));const a=1.4+1.4*e,r=3+8*e;pos=LOGO.clone().add(V(Math.cos(a)*r,SLAB_H+1.2+15*e,Math.sin(a)*r));look=LOGO.clone().setY(SLAB_H+2.5*e);fov=42}
  return{pos,look,fov,off}}
@@ -278,9 +278,9 @@ function frame(t){
  dog.position.copy(d.p);dog.rotation.y=yaw;dog.visible=!(t>=B.problem[0]&&t<B.codeIntro[0])&&!(t>=B.prompt[0]&&t<B.dog[0]);
  if(mixer)mixer.setTime(walkT[clamp(Math.round(tau*30),0,N)]*1.25);
  // maze height: flat → raised during the extrude beat; hidden while the splats assemble
- const rise=t<B.splats[0]?1:t<B.extrude[0]?0:ease(kB(t,'extrude'));maze.scale.y=Math.max(.002,rise);maze.visible=!(t>=B.splats[0]&&t<B.extrude[0]);
+ const rise=t<B.splats[0]?1:t<B.extrude[0]?0:ease(kB(t,'extrude'));maze.scale.y=Math.max(.002,rise);maze.visible=!(t>=B.prompt[0]&&t<B.extrude[0]);
  flat.material.opacity=inB(t,'extrude')?1-sm(B.extrude[0]+1.2,B.extrude[1],t):0;flat.visible=flat.material.opacity>0;
- if(splat)splat.opacity=inB(t,'splats')?ease(sm(B.splats[0],B.splats[0]+3,t)):1;
+ if(splat)splat.opacity=inB(t,'splats')?ease(sm(B.splats[0],B.splats[0]+1.5,t)):1;
  // search fx
  const inCode=t>=B.sweep[0]&&t<B.lineup[1];
  showTiles(sweepFx,inCode?sm(B.sweep[0]+.4,B.sweep[0]+2.4,t):0,inCode?(t<B.rank[1]?1:1-sm(B.zoom[0],B.zoom[0]+1,t)):0);
