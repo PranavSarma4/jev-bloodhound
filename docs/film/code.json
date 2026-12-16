@@ -1,0 +1,72 @@
+{
+"ask": {
+"from": 51,
+"lines": [
+"def q_contains(tile_key: str) -> Noul:",
+"    return Noul(",
+"        instructions=f\"Does `{tile_key}` contain the logo shown in `reference`?\",",
+"        criteria={",
+"            \"true\": f\"the exact logo from `reference` appears somewhere in `{tile_key}`, at any size\",",
+"            \"false\": f\"`{tile_key}` only has other shapes, even ones that look similar\",",
+"        },",
+"    )"
+]
+},
+"sweep": {
+"from": 161,
+"lines": [
+"        batches = [tiles[i:i + BATCH] for i in range(0, len(tiles), BATCH)]",
+"",
+"        def one(batch):",
+"            state = {\"reference\": self.ref, \"tiles\": {f\"t{i}\": to_asset(self.hay.crop(t)) for i, t in enumerate(batch)}}",
+"            res, ms = self.ask(state, {f\"t{i}\": q_contains(f\"tiles.t{i}\") for i in range(len(batch))})",
+"            return [res.answers[f\"t{i}\"].noul for i in range(len(batch))], ms",
+"",
+"        t = time.perf_counter()",
+"        with ThreadPoolExecutor(len(batches)) as pool:",
+"            out = list(pool.map(one, batches))"
+]
+},
+"hunt": {
+"from": 239,
+"lines": [
+"    def hunt(self):",
+"        W, H = self.hay.size",
+"        frontier = self.sweep()",
+"        heapq.heapify(frontier)",
+"        while frontier and self.calls < MAX_CALLS:",
+"            region = heapq.heappop(frontier)",
+"            x0, y0, x1, y1 = region.box",
+"            if max(x1 - x0, y1 - y0) <= LEAF_SIZE:",
+"                hit, v = self.pinpoint(region)",
+"                if v > 0:",
+"                    return hit, v",
+"                continue                       # decoy: backtrack to next-hottest region",
+"            for child in self.sniff(region):",
+"                heapq.heappush(frontier, child)"
+]
+},
+"box": {
+"from": 60,
+"lines": [
+"def q_locate(ref: TSImage) -> Box:",
+"    return Box(instructions=[\"The logo shown in this picture:\", ref])"
+]
+},
+"lineup": {
+"from": 226,
+"lines": [
+"        lineup = {\"candidate\": to_asset(crop, 400)}",
+"        for i in range(LINEUP):",
+"            sx, sy = rng.uniform(r, W - r), rng.uniform(r, H - r)",
+"            lineup[f\"s{i}\"] = to_asset(self.hay.crop((round(sx - r), round(sy - r), round(sx + r), round(sy + r))), 400)",
+"        res2, ms2 = self.ask({\"reference\": self.ref, \"lineup\": lineup},",
+"                             {k: q_verify(f\"lineup.{k}\") for k in lineup})",
+"        v = res2.answers[\"candidate\"].noul",
+"        best_stranger = max(res2.answers[f\"s{i}\"].noul for i in range(LINEUP))",
+"        passed = v >= best_stranger + LINEUP_MARGIN",
+"        self.log.append({\"step\": \"pinpoint\", \"region\": (x0, y0, x1, y1), \"box\": [round(x) for x in hit],",
+"                         \"verify\": round(v, 3), \"stranger\": round(best_stranger, 3), \"pass\": passed, \"ms\": round(ms + ms2)})"
+]
+}
+}
